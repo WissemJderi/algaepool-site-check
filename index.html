@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgaePool · Site Check</title>
+<link rel="icon" href="logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+/* AlgaePool design tokens (taken from algaepool.com) */
+:root{--forest:#23594a;--forest-d:#214539;--ink:#152822;--mut:#57756b;--bg:#fbfbf8;--card:#fff;--line:#e3e8d9;--sec:#f1f3ed;
+ --lime:#b3ed2c;--pri:#99d312;--lime-d:#89b620;--lime-l:#e4f5bc;--ocean:#45a1a1;--hot:#e0523a;--warm:#e0a12a;--cold:#45a1a1;--r:.625rem}
+*{box-sizing:border-box}
+body{margin:0;font-family:'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+h1,h2,h3,.disp{font-family:'Space Grotesk',system-ui,sans-serif;letter-spacing:-.02em}
+.mono{font-family:'IBM Plex Mono',monospace}
+header{display:flex;align-items:center;gap:12px;padding:12px 24px;background:rgba(251,251,248,.9);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1000}
+.brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-weight:700;font-size:19px;color:var(--forest)}
+.brand .tag{font:500 11px 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.08em;color:var(--forest);background:var(--lime-l);padding:3px 8px;border-radius:99px}
+nav{margin-left:auto;display:flex;gap:6px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 16px;transition:all .15s}
+button:hover{border-color:var(--forest)}
+button.pri{background:var(--lime);color:var(--forest-d);border-color:var(--lime);font-weight:600;padding:12px 22px}
+button.pri:hover{background:var(--pri);border-color:var(--pri)}
+button.dark{background:var(--forest);color:#fff;border-color:var(--forest);font-weight:600;padding:12px 22px}
+button.dark:hover{background:var(--forest-d)}
+button.tab.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+button:disabled{opacity:.4;cursor:not-allowed}
+a{color:inherit}
+main{max-width:900px;margin:0 auto;padding:28px 16px 70px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1.5rem;padding:32px}
+.eyebrow{font:500 12px 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.1em;color:var(--lime-d)}
+.hl{background:linear-gradient(transparent 58%,var(--lime) 58%);padding:0 4px}
+.hero{background:radial-gradient(120% 120% at 100% 0,#2f7360 0,var(--forest) 45%,var(--forest-d) 100%);color:#fff;border:none;overflow:hidden;position:relative}
+.hero h1{font-size:42px;line-height:1.08;margin:10px 0 14px;max-width:620px}.hero .hl{color:var(--lime);background:none;padding:0}
+.hero .sub{color:#d6e6df;font-size:17px;max-width:560px}
+.hero .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:26px 0 8px}
+.hero .facts div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:1rem;padding:14px}
+.hero .facts b{display:block;font:600 22px 'Space Grotesk';color:var(--lime)}.hero .facts span{font-size:13px;color:#d6e6df}
+.hero .blob{position:absolute;right:-60px;bottom:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(179,237,44,.35),transparent 70%)}
+.bar{height:6px;background:var(--sec);border-radius:9px;margin-bottom:24px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--lime-d),var(--lime));transition:width .4s}
+h1{font-size:30px;margin:0 0 8px}h2{font-size:24px;margin:0 0 6px}h3{font-size:17px;margin:22px 0 10px}
+.sub{color:var(--mut);margin:0 0 20px;line-height:1.5}
+#map{height:380px;border-radius:1rem;margin:14px 0;border:1px solid var(--line)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.opt{text-align:left;padding:16px;border:1.5px solid var(--line);border-radius:1rem;background:#fff;font-size:15px;line-height:1.35}
+.opt:hover{border-color:var(--lime-d);background:#fcfef6}.opt.sel{border-color:var(--forest);background:var(--lime-l)}
+.opt b{display:block;font-size:22px;margin-bottom:6px}.opt small{display:block;color:var(--mut);font-size:12.5px;margin-top:4px}
+.row{display:flex;gap:10px;justify-content:space-between;margin-top:24px;align-items:center}
+input{font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);width:100%;background:#fff}
+input:focus{outline:2px solid var(--lime);border-color:var(--lime-d)}
+label{display:block;font-weight:600;margin:14px 0 6px;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{background:var(--sec);border-radius:1rem;padding:14px}.kpi small{color:var(--mut);font-size:12.5px}.kpi div{font:600 21px 'Space Grotesk';margin-top:2px}
+.score{display:flex;gap:24px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.ring{width:128px;height:128px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring>div{background:#fff;width:100px;height:100px;border-radius:50%;display:grid;place-items:center;font:700 36px 'Space Grotesk'}
+.ring>div small{display:block;font:500 11px 'IBM Plex Mono';color:var(--mut);margin-top:-14px}
+ul.why{padding-left:0;list-style:none;margin:0}ul.why li{padding:9px 0;border-bottom:1px dashed var(--line);line-height:1.45}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.hot{background:var(--hot)}.warm{background:var(--warm)}.cold{background:var(--cold)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font:500 11px 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--line)}tr.lead{cursor:pointer}tr.lead:hover{background:var(--sec)}
+.drawer{margin-top:20px;background:var(--sec);border-radius:1.25rem;padding:22px}
+.ai{background:linear-gradient(135deg,#f6fbe9,#eef6f4);border:1px solid var(--lime-l);border-radius:1rem;padding:16px;margin-top:14px;white-space:pre-wrap;line-height:1.5}
+.muted{color:var(--mut);font-size:13px}.chip{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:99px;padding:3px 10px;margin:2px;font-size:12px}
+.chip.want{background:var(--lime-l);border-color:var(--lime-l);color:var(--forest-d);font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(21,40,34,.55);display:none;place-items:center;z-index:2000}.modal.on{display:grid}
+.modal .card{max-width:460px;width:92%}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid var(--line);border-top-color:var(--forest);border-radius:50%;animation:s 1s linear infinite;vertical-align:middle}@keyframes s{to{transform:rotate(360deg)}}
+.fade{animation:f .35s ease}@keyframes f{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ready{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ready div{border-radius:.9rem;padding:12px 10px;text-align:center;font-size:13px;border:1px solid var(--line)}
+.ready div b{display:block;font-size:20px;margin-bottom:4px}.ready .ok{background:var(--lime-l);border-color:var(--lime-l)}.ready .gap{background:#fff7ec;border-color:#f6dfb9}
+.svcs{display:grid;gap:10px}
+.svc{display:flex;gap:14px;align-items:flex-start;border:1.5px solid var(--line);border-radius:1rem;padding:14px 16px;background:#fff;cursor:pointer;text-align:left;width:100%}
+.svc:hover{border-color:var(--lime-d)}.svc.on{border-color:var(--forest);background:#f8fcef}
+.svc .ic{font-size:24px;flex:none}.svc .tx{flex:1}.svc .tx b{font-family:'Space Grotesk';font-size:16px}.svc .tx p{margin:3px 0 0;color:var(--mut);font-size:13.5px;line-height:1.45}
+.svc .ck{flex:none;font:600 12px 'IBM Plex Mono';border:1.5px solid var(--line);border-radius:99px;padding:5px 10px;white-space:nowrap;color:var(--mut)}
+.svc.on .ck{background:var(--forest);color:#fff;border-color:var(--forest)}
+.tagc{display:inline-block;font:500 10.5px 'IBM Plex Mono';text-transform:uppercase;letter-spacing:.06em;color:var(--forest);background:var(--lime-l);padding:2px 7px;border-radius:99px;margin-left:6px;vertical-align:2px}
+.cal svg{width:100%;height:auto}
+.opbar{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13.5px}.opbar span:first-child{width:290px}.opbar i{display:block;height:10px;border-radius:99px;background:var(--lime-d)}
+.chat{background:var(--sec);border-radius:1.25rem;padding:18px;margin-top:22px}
+.chat .hd{display:flex;align-items:center;gap:10px;margin-bottom:8px}.chat .av{width:36px;height:36px;border-radius:50%;background:var(--forest);display:grid;place-items:center;font-size:18px}
+.msg{max-width:86%;padding:10px 14px;border-radius:16px;margin:8px 0;line-height:1.45;white-space:pre-wrap}.msg.bot{background:#fff;border:1px solid var(--line);border-top-left-radius:4px}
+.msg.me{background:var(--forest);color:#fff;margin-left:auto;border-top-right-radius:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{font-size:13.5px;padding:7px 13px;background:#fff}.chips button:hover{background:var(--lime-l)}
+.verdict{border-radius:1rem;padding:12px 14px;margin:12px 0;line-height:1.5}.verdict.good{background:var(--lime-l)}.verdict.maybe{background:#fff4dc}.verdict.weak{background:#fde8e4}
+.src{font:500 11px 'IBM Plex Mono';background:#fff;border:1px solid var(--line);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.method{font-size:12px;color:var(--mut);line-height:1.5;margin-top:14px}
+#report{display:none}
+@media (max-width:640px){.hero h1{font-size:30px}.hero .facts,.ready{grid-template-columns:repeat(2,1fr)}.card{padding:22px}}
+
+/* ===== PRINT: a dedicated A4 report, not a screenshot of the app ===== */
+@page{size:A4;margin:0}
+@media print{
+ body{background:#fff}
+ body>*:not(#report){display:none!important}
+ #report{display:flex!important}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+#report{width:210mm;height:296mm;overflow:hidden;flex-direction:column;font-size:10.5pt;color:var(--ink)}
+.rp-top{background:var(--forest);color:#fff;padding:9mm 14mm 6mm;position:relative;overflow:hidden}
+.rp-top .blob{position:absolute;right:-30mm;top:-30mm;width:90mm;height:90mm;border-radius:50%;background:radial-gradient(circle,rgba(179,237,44,.35),transparent 70%)}
+.rp-brand{display:flex;align-items:center;gap:8px;font:700 15pt 'Space Grotesk'}.rp-brand img{background:#fff;border-radius:50%;padding:2px}
+.rp-meta{position:absolute;right:14mm;top:12mm;text-align:right;font:500 8.5pt 'IBM Plex Mono';color:#cfe2da;line-height:1.6}
+.rp-top h1{font-size:22pt;margin:5mm 0 1mm;color:#fff}.rp-top h1 .hl{color:var(--lime);background:none;padding:0}
+.rp-top p{margin:0;color:#d6e6df}
+.rp-body{padding:5mm 14mm 0}
+.rp-score{display:grid;grid-template-columns:36mm 1fr;gap:7mm;align-items:center;margin-top:-1mm}
+.rp-score .ring{width:30mm;height:30mm}.rp-score .ring>div{width:23mm;height:23mm;font-size:22pt}
+.rp-verdict{font:600 16pt 'Space Grotesk';margin:0 0 2mm}
+.rp-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-top:3mm}
+.rp-kpis div{background:var(--sec);border-radius:3mm;padding:2.5mm 3mm}.rp-kpis small{display:block;color:var(--mut);font-size:7.5pt}.rp-kpis b{font:600 13pt 'Space Grotesk'}
+.rp-h{font:600 11pt 'Space Grotesk';margin:3.5mm 0 1.5mm;padding-bottom:1.5mm;border-bottom:1.5px solid var(--lime)}
+.rp-two{display:grid;grid-template-columns:1fr 1fr;gap:7mm}
+.rp-list{list-style:none;padding:0;margin:0}.rp-list li{padding:.8mm 0;font-size:8.8pt;border-bottom:1px dashed var(--line);line-height:1.4}
+.rp-ready{display:grid;grid-template-columns:repeat(6,1fr);gap:1.5mm}.rp-ready div{border-radius:2.5mm;padding:2mm;text-align:center;font-size:8pt}
+.rp-ready .ok{background:var(--lime-l)}.rp-ready .gap{background:#fff2dd}.rp-ready b{display:block;font-size:11pt}
+.rp-svc{break-inside:avoid;display:grid;grid-template-columns:6mm 1fr auto;gap:2mm;padding:1.1mm 0;font-size:9.5pt;border-bottom:1px dashed var(--line);align-items:start}
+.rp-svc b{font-family:'Space Grotesk'}.rp-svc p{margin:.3mm 0 0;color:var(--mut);font-size:7.8pt;line-height:1.3}
+.rp-svc .st{font:500 7.5pt 'IBM Plex Mono';padding:1mm 2mm;border-radius:99px;background:var(--sec)}.rp-svc .st.on{background:var(--forest);color:#fff}
+.rp-next{margin-top:4mm;background:var(--lime-l);border-radius:4mm;padding:3.5mm 4.5mm}.rp-svcs{display:grid;grid-template-columns:1fr 1fr;column-gap:7mm}
+.rp-next b{font:600 11pt 'Space Grotesk';color:var(--forest-d)}
+.rp-foot{font-size:6.8pt;break-inside:avoid;margin:auto 14mm 0;padding:2mm 0 5mm;border-top:1px solid var(--line);font-size:7.5pt;color:var(--mut);line-height:1.45;display:grid;grid-template-columns:1fr auto;gap:6mm}
+.rp-foot b{color:var(--forest)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="logo.svg" width="30" height="30" alt=""> AlgaePool <span class="tag" data-t="tagline"></span></div>
+  <nav>
+    <button class="tab on" id="tabClient" onclick="view('client')" data-t="tabClient"></button>
+    <button class="tab" id="tabSales" onclick="view('sales')" data-t="tabSales"></button>
+    <button onclick="toggleLang()" id="langBtn">FR</button>
+    <button onclick="openAI()" title="Integrations">⚙️</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="report"></div>
+
+<div class="modal" id="aiModal"><div class="card" style="max-width:520px;max-height:92vh;overflow:auto">
+  <div class="eyebrow">⚙️ Integrations</div><h2>Connect AlgaePool's tools</h2>
+  <p class="muted">Stored in this browser only, for the demo. In production these keys live on a small server (see deployment plan).</p>
+  <label>✨ Claude API key <span class="muted">(AI advisor, verdicts, sales briefs)</span></label><input id="aiKey" type="password" placeholder="sk-ant-...">
+  <label>📣 Telegram bot token <span class="muted">(instant lead alerts to the team)</span></label><input id="tgTok" type="password" placeholder="123456:ABC-...">
+  <label>Telegram chat ID <span class="muted">(team group or person)</span></label><input id="tgChat" placeholder="-100123456789">
+  <label>💬 Team WhatsApp number <span class="muted">(digits, country code)</span></label><input id="waTeam" placeholder="21650123456">
+  <label>📅 Google Calendar booking page <span class="muted">(optional appointment-schedule link)</span></label><input id="gBook" placeholder="https://calendar.app.google/...">
+  <div class="row"><button onclick="testTG()">📣 Send test alert</button><span id="tgRes" class="muted"></span></div>
+  <div class="row"><button onclick="closeAI()" data-t="cancel"></button><button class="dark" onclick="saveAI()" data-t="save"></button></div>
+</div></div>
+<div class="modal" id="qrModal"><div class="card" style="max-width:520px">
+  <div class="eyebrow">QR</div><h2 id="qrTitle"></h2><p class="muted" id="qrSub"></p>
+  <div id="qrBox" style="display:grid;place-items:center;margin:14px 0"></div>
+  <div class="row"><button onclick="document.getElementById('qrModal').classList.remove('on')" data-t="cancel"></button><button class="dark" id="qrPrint">🖨️ Print poster</button></div>
+</div></div>
+
+<div class="modal" id="bookModal"><div class="card">
+  <h2 data-t="bookTitle"></h2><p class="muted" data-t="bookSub"></p>
+  <div class="opts" id="slots"></div>
+  <div class="row"><button onclick="document.getElementById('bookModal').classList.remove('on')" data-t="cancel"></button></div>
+</div></div>
+
+<script type="module">
+/* ================= CONFIG (AlgaePool fills these in) ================= */
+const CONFIG = {
+  // AlgaePool's WhatsApp number: digits only, with country code (e.g. '21650123456').
+  // algaepool.com does not publish one today; while empty, the button falls back to email.
+  whatsapp: '21653353841',
+  email: 'contact@algaepool.com',
+  site: 'algaepool.com',
+  // Public address of this page once deployed (e.g. 'https://algaepool.com/check'). QR codes point here.
+  publicUrl: 'https://wissemjderi.github.io/algaepool-site-check/',
+};
+
+/* ================= SPIRULINA MODEL (scientists edit here) =================
+   Growth vs temperature: Cardinal Temperature Model with Inflection (Rosso et al., 1993)
+   with cardinal temperatures for Arthrospira platensis: no growth below ~15 °C,
+   optimum ~35 °C (Zarrouk 1966; Vonshak 1997), lethal above ~42 °C.
+   AlgaePool's 2 m deep covered culture follows the daily MEAN air temperature (deep water
+   damps day/night swings) plus a gain from the cover, so it stays < 40 °C in a southern-
+   Tunisia summer (AlgaePool's own figure) while open ponds overheat.            */
+const RULES = {
+  Tmin: 15, Topt: 35, Tmax: 42,      // °C, A. platensis cardinal temperatures
+  cultureGain: 5,                    // °C culture above mean air temp (cover + depth). Calibrate with unit sensor data.
+  heatedMin: 28,
+  hotDay: 39,                        // °C culture: days at/above this are heat stress (FAO 2008: only a few hours at 39 °C are harmless)                     // °C culture kept in winter with the season-extension option
+  Pmax: 15,                          // g dry biomass / m² / day at optimum (outdoor literature range ~8–15)
+  lightSat: 16, coverTransmission: .8, // MJ/m²/day where light stops limiting; share of sun reaching the culture
+  productiveIdx: .35,                // monthly growth index above which a month counts as "growing"
+  unitArea: 30,                      // m² per AlgaePool container unit (algaepool.com)
+  unitEvap: 30,                      // L/day evaporation per unit (algaepool.com)
+  unitsBySpace: {s0: 1, s1: 1, s2: 3, s3: 6},
+  goodSite: .62,                     // annual growth index of a very good site (= climate score 100)
+};
+
+/* ================= I18N ================= */
+const T = {
+en:{tabClient:"Client",tabSales:"Sales team",tagline:"Site check",start:"Start my free site check",
+ eyebrow:"Free · 3 minutes · no technical knowledge",
+ heroT:'Can you grow <span class="hl">spirulina</span> on your land?',heroS:"Pin your site, answer 8 simple questions, and get an instant report built on 3 years of real climate data and spirulina biology.",
+ f1:"of real weather data for your exact spot",f2:"spirulina growth model behind your score",f3:"study call with an AlgaePool engineer",
+ mapT:"Where is your site?",mapS:"Click your plot on the map or search a town. We'll pull its climate for you.",search:"Search a town (e.g. Gabès)",
+ next:"Continue",back:"Back",loading:"Reading 3 years of climate data for your site…",
+ climT:"Your site through a spirulina's eyes",climS:"3-year average. Spirulina is happiest around 35 °C. The lime line is the estimated temperature inside an AlgaePool unit.",
+ maxT:"Air max °C",minT:"Air min °C",cultT:"Culture in AlgaePool °C",ideal:"Spirulina optimum (30–39 °C)",
+ sun:"Sunshine",rain:"Rain / year",hot:"Hottest month",cold:"Coldest month",
+ contactT:"Where should we send your site report?",contactS:"You'll see your result right away, and an AlgaePool engineer will review it.",
+ name:"Full name",phone:"WhatsApp / phone",email:"Email (optional)",see:"See my result",
+ good:"Very good site for spirulina",ok:"Good potential, with adjustments",hard:"Challenging. Let's look at options together.",
+ yourSite:"Your site",prod:"Growing months",est:"Yield per unit",units:"Room for",unitsV:"{n} unit(s)",cult:"Culture temp.",
+ cal:"Your growing calendar",calS:"Estimated daily production per m² in an AlgaePool unit, month by month.",
+ readyT:"Project readiness",readyS:"{n}/6 in place. Every gap below has a service to close it.",
+ svcT:"Your recommended path",svcS:"Tap what interests you. Our engineer will prepare it for your call.",
+ interested:"I'm interested",added:"✓ Added",
+ book:"📅 Book my free study call",wa:"💬 Message AlgaePool",mail:"✉️ Email AlgaePool",pdf:"📄 Download my report (PDF)",ask:"Ask our assistant",askPh:"e.g. Can I use my well water?",
+ again:"Start a new check",booked:"✅ Call booked! An AlgaePool engineer will contact you.",
+ bookTitle:"Pick a time for your free call",bookSub:"30 minutes with an AlgaePool engineer.",
+ aiHelp:"Paste an Anthropic API key to turn on Claude: a personal explanation for clients and a sales brief for the team. It stays in this browser only. Without a key, the app uses built-in rules.",
+ cancel:"Cancel",save:"Save",
+ leads:"Leads",leadsS:"Sorted by priority: call the 🔥 ones first.",colName:"Client",colLoc:"Location",colScore:"Site",colReady:"Ready",colSvc:"Services",colWhen:"Timeline",colStatus:"Status",
+ brief:"✨ Generate sales brief",waClient:"💬 WhatsApp this client",answers:"Answers",climate:"Climate",
+ Hot:"Hot",Warm:"Warm",Cold:"Cold",new:"New",bookedS:"Call booked",
+ conv:"Completed checks",convB:"Calls booked",convH:"Hot leads",convS:"Service opportunities",oppT:"Where the extra revenue is",oppS:"Services each lead needs, from their readiness gaps. ★ = the client ticked it.",
+ why_season:"Growing season of about {n} months ({from}–{to}) without heating",
+ why_peak:"Peak culture temperature ~{x} °C: inside spirulina's comfort zone thanks to deep culture while the air peaks at ~{y} °C",
+ why_hotrisk:"Heat stress: ~{d} days/year with the culture at 39 °C or more (peaks ~{x} °C). Shading/cooling to plan; the study will size it",
+ why_winter:"{n} cold months: culture too cold to grow; the season-extension option adds {m} months",
+ why_sun_good:"Strong sunshine ({x} MJ/m²/day): light is not a limit",why_sun_ok:"Moderate sunshine ({x} MJ/m²/day): light limits growth in winter",why_sun_low:"Low sunshine ({x} MJ/m²/day): light limits growth",
+ why_water:{tap:"Network water: simplest start for the culture medium",well:"Well water works; hardness (Ca, Mg) must be measured",brackish:"Brackish water: AlgaePool is designed for it; a lab analysis sets the medium recipe",sea:"Sea water is possible, but Ca/Mg must be removed first",unsure:"Water source still to confirm"},
+ why_evap:"Water top-up only ~{x} L/day per unit (an open pond loses ~20× more)",
+ disclaimer:"Indicative pre-assessment from public climate data and published spirulina biology. The AlgaePool project study confirms every figure on site.",
+ method:"Method: 3-year daily climate (Open-Meteo) → estimated culture temperature in a 2 m deep covered unit → growth via a cardinal-temperature model for Arthrospira platensis (min 15 °C, optimum 35 °C, max 42 °C) × light limitation → {p} g/m²/day at optimum over {a} m² per unit.",
+ rpT:'Spirulina <span class="hl">site report</span>',rpS:"Pre-assessment for",ref:"Ref.",generated:"Generated",coords:"Coordinates",
+ rpNext:"Next step: your free study call",rpNextS:"We turn this pre-assessment into a site framing note, production scenario and installation plan.",
+ rpBooked:"Your call is booked:",selected:"Requested",suggested:"Suggested",
+ r_climate:"Climate",r_water:"Water",r_power:"Power",r_space:"Space",r_skills:"Skills",r_access:"Truck access",
+},
+fr:{tabClient:"Client",tabSales:"Équipe commerciale",tagline:"Diagnostic",start:"Lancer mon diagnostic gratuit",
+ eyebrow:"Gratuit · 3 minutes · sans connaissance technique",
+ heroT:'Pouvez-vous produire de la <span class="hl">spiruline</span> sur votre terrain ?',heroS:"Placez votre site, répondez à 8 questions simples et recevez un rapport instantané fondé sur 3 ans de données climatiques réelles et la biologie de la spiruline.",
+ f1:"de météo réelle sur votre parcelle",f2:"modèle de croissance de la spiruline",f3:"appel d'étude avec un ingénieur AlgaePool",
+ mapT:"Où se trouve votre site ?",mapS:"Cliquez votre parcelle sur la carte ou cherchez une ville. Nous récupérons son climat.",search:"Chercher une ville (ex. Gabès)",
+ next:"Continuer",back:"Retour",loading:"Lecture de 3 ans de données climatiques…",
+ climT:"Votre site vu par la spiruline",climS:"Moyenne sur 3 ans. La spiruline est à son optimum vers 35 °C. La ligne verte est la température estimée dans une unité AlgaePool.",
+ maxT:"Air max °C",minT:"Air min °C",cultT:"Culture AlgaePool °C",ideal:"Optimum spiruline (30–39 °C)",
+ sun:"Ensoleillement",rain:"Pluie / an",hot:"Mois le plus chaud",cold:"Mois le plus froid",
+ contactT:"Où envoyer votre rapport de site ?",contactS:"Vous voyez votre résultat tout de suite, et un ingénieur AlgaePool l'étudie.",
+ name:"Nom complet",phone:"WhatsApp / téléphone",email:"Email (facultatif)",see:"Voir mon résultat",
+ good:"Très bon site pour la spiruline",ok:"Bon potentiel, avec adaptations",hard:"Difficile. Étudions les options ensemble.",
+ yourSite:"Votre site",prod:"Mois de croissance",est:"Rendement par unité",units:"Place pour",unitsV:"{n} unité(s)",cult:"Temp. culture",
+ cal:"Votre calendrier de production",calS:"Production journalière estimée par m² dans une unité AlgaePool, mois par mois.",
+ readyT:"Maturité du projet",readyS:"{n}/6 en place. Chaque manque a un service pour le combler.",
+ svcT:"Votre parcours recommandé",svcS:"Cochez ce qui vous intéresse. Notre ingénieur le préparera pour votre appel.",
+ interested:"Ça m'intéresse",added:"✓ Ajouté",
+ book:"📅 Réserver mon appel d'étude gratuit",wa:"💬 Écrire à AlgaePool",mail:"✉️ Écrire à AlgaePool",pdf:"📄 Télécharger mon rapport (PDF)",ask:"Poser une question à notre assistant",askPh:"ex. Puis-je utiliser l'eau de mon puits ?",
+ again:"Nouveau diagnostic",booked:"✅ Appel réservé ! Un ingénieur AlgaePool vous contactera.",
+ bookTitle:"Choisissez un créneau pour votre appel gratuit",bookSub:"30 minutes avec un ingénieur AlgaePool.",
+ aiHelp:"Collez une clé API Anthropic pour activer Claude : une explication personnalisée pour le client et une fiche commerciale pour l'équipe. Elle reste dans ce navigateur. Sans clé, l'app utilise ses règles intégrées.",
+ cancel:"Annuler",save:"Enregistrer",
+ leads:"Prospects",leadsS:"Triés par priorité : appelez d'abord les 🔥.",colName:"Client",colLoc:"Lieu",colScore:"Site",colReady:"Maturité",colSvc:"Services",colWhen:"Délai",colStatus:"Statut",
+ brief:"✨ Générer la fiche commerciale",waClient:"💬 WhatsApp au client",answers:"Réponses",climate:"Climat",
+ Hot:"Chaud",Warm:"Tiède",Cold:"Froid",new:"Nouveau",bookedS:"Appel réservé",
+ conv:"Diagnostics complétés",convB:"Appels réservés",convH:"Prospects chauds",convS:"Opportunités de services",oppT:"Où se trouve le chiffre d'affaires additionnel",oppS:"Services dont chaque prospect a besoin, d'après ses manques. ★ = coché par le client.",
+ why_season:"Saison de croissance d'environ {n} mois ({from}–{to}) sans chauffage",
+ why_peak:"Culture au plus chaud ~{x} °C : dans la zone de confort grâce à la culture profonde alors que l'air monte à ~{y} °C",
+ why_hotrisk:"Stress thermique : ~{d} jours/an avec une culture à 39 °C ou plus (pics ~{x} °C). Ombrage/refroidissement à prévoir ; l'étude le dimensionnera",
+ why_winter:"{n} mois froids : culture trop froide ; l'option d'extension de saison ajoute {m} mois",
+ why_sun_good:"Fort ensoleillement ({x} MJ/m²/jour) : la lumière ne limite pas",why_sun_ok:"Ensoleillement moyen ({x} MJ/m²/jour) : la lumière limite en hiver",why_sun_low:"Faible ensoleillement ({x} MJ/m²/jour) : la lumière limite la croissance",
+ why_water:{tap:"Eau du réseau : démarrage le plus simple pour le milieu de culture",well:"L'eau de puits convient ; la dureté (Ca, Mg) doit être mesurée",brackish:"Eau saumâtre : AlgaePool est conçu pour elle ; une analyse fixe la recette du milieu",sea:"Eau de mer possible, mais Ca/Mg à retirer d'abord",unsure:"Source d'eau à confirmer"},
+ why_evap:"Appoint en eau de ~{x} L/jour par unité seulement (un bassin ouvert perd ~20× plus)",
+ disclaimer:"Pré-diagnostic indicatif fondé sur des données climatiques publiques et la biologie publiée de la spiruline. L'étude de projet AlgaePool confirme chaque chiffre sur site.",
+ method:"Méthode : climat journalier sur 3 ans (Open-Meteo) → température estimée d'une culture couverte de 2 m de profondeur → croissance par modèle de températures cardinales pour Arthrospira platensis (min 15 °C, optimum 35 °C, max 42 °C) × limitation lumineuse → {p} g/m²/jour à l'optimum sur {a} m² par unité.",
+ rpT:'Rapport de site <span class="hl">spiruline</span>',rpS:"Pré-diagnostic pour",ref:"Réf.",generated:"Généré le",coords:"Coordonnées",
+ rpNext:"Prochaine étape : votre appel d'étude gratuit",rpNextS:"Nous transformons ce pré-diagnostic en note de cadrage, scénario de production et plan d'installation.",
+ rpBooked:"Votre appel est réservé :",selected:"Demandé",suggested:"Suggéré",
+ r_climate:"Climat",r_water:"Eau",r_power:"Énergie",r_space:"Surface",r_skills:"Compétences",r_access:"Accès camion",
+}};
+let lang = localStorage.lang || 'en';
+const t = (k, v={}) => { const s = T[lang][k] ?? T.en[k] ?? k; return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, x) => v[x]) : s; };
+const L2 = o => o[lang] ?? o.en;
+
+/* ================= QUESTIONS ================= */
+const Q = [
+ {id:'who', en:"Who are you?", fr:"Qui êtes-vous ?", opts:[
+  ['farmer','🧑‍🌾','Farmer / entrepreneur','Agriculteur / entrepreneur'],
+  ['coop','🤝','Cooperative / association','Coopérative / association'],
+  ['ngo','🌍','NGO / development programme','ONG / programme de développement'],
+  ['company','🏭','Company / industry','Entreprise / industrie']]},
+ {id:'maturity', en:"Where are you today?", fr:"Où en êtes-vous aujourd'hui ?", opts:[
+  ['new','🌱','A new project','Un nouveau projet'],
+  ['active','🏞️','I already grow spirulina (ponds)','Je produis déjà de la spiruline (bassins)'],
+  ['expand','📈','I grow and want to expand or modernise','Je produis et veux agrandir ou moderniser']]},
+ {id:'goal', en:"What is your main goal?", fr:"Quel est votre objectif principal ?", opts:[
+  ['sell','💰','Sell spirulina','Vendre de la spiruline'],
+  ['nutrition','🥗','Local nutrition / community','Nutrition locale / communauté'],
+  ['diversify','🌱','Diversify my farm or business','Diversifier mon activité'],
+  ['research','🔬','Research / teaching','Recherche / enseignement']]},
+ {id:'water', en:"What water can you use on site?", fr:"Quelle eau est disponible sur le site ?", opts:[
+  ['tap','🚰','Tap / network water','Eau du réseau'],
+  ['well','🕳️','Fresh well / borehole','Puits / forage (eau douce)'],
+  ['brackish','🧂','Brackish or salty well','Puits saumâtre ou salé'],
+  ['sea','🌊','Sea water','Eau de mer'],
+  ['unsure','❓','Not sure yet','Pas encore sûr']]},
+ {id:'power', en:"Is there electricity on site?", fr:"Y a-t-il de l'électricité sur le site ?", opts:[
+  ['grid','🔌','Yes, grid power','Oui, réseau'],
+  ['solar','☀️','Solar panels','Panneaux solaires'],
+  ['generator','⛽','Generator only','Groupe électrogène'],
+  ['none','🚫','Not yet','Pas encore']]},
+ {id:'access', en:"Can a truck carrying a 40ft container reach the site?", fr:"Un camion avec un conteneur 40 pieds peut-il accéder au site ?", opts:[
+  ['truck','🚛','Yes, easily','Oui, facilement'],
+  ['small','🛣️','Only a small road / track','Seulement une petite route / piste'],
+  ['unsure','❓','Not sure','Pas sûr']]},
+ {id:'space', en:"How much free, flat space do you have?", fr:"Quelle surface libre et plane avez-vous ?", opts:[
+  ['s0','▫️','Less than 30 m²','Moins de 30 m²','One unit needs ~30 m²','Une unité demande ~30 m²'],
+  ['s1','◻️','30 – 100 m²','30 – 100 m²','1 unit','1 unité'],
+  ['s2','⬜','100 – 300 m²','100 – 300 m²','Up to ~3 units','Jusqu\'à ~3 unités'],
+  ['s3','🟩','More than 300 m²','Plus de 300 m²','6+ units','6+ unités']]},
+ {id:'skills', en:"Who would run the unit day to day?", fr:"Qui conduirait l'unité au quotidien ?", opts:[
+  ['bio','🧪','Someone with biology, lab or farming experience','Quelqu\'un avec une expérience en biologie, labo ou agriculture'],
+  ['motivated','💪','A motivated person, no technical background','Une personne motivée, sans formation technique'],
+  ['hire','🧑‍💼','I will hire someone','Je vais recruter'],
+  ['unsure','❓','Not decided yet','Pas encore décidé']]},
+ {id:'budget', en:"What budget are you considering?", fr:"Quel budget envisagez-vous ?", opts:[
+  ['b0','🤔','Not defined yet','Pas encore défini'],
+  ['b1','💶','Under €20k','Moins de 20 k€'],
+  ['b2','💶💶','€20k – €60k','20 – 60 k€'],
+  ['b3','💶💶💶','Over €60k / funded programme','Plus de 60 k€ / programme financé']]},
+ {id:'when', en:"When would you like to start?", fr:"Quand souhaitez-vous démarrer ?", opts:[
+  ['now','🚀','Within 3 months','Sous 3 mois'],
+  ['year','📅','Within 12 months','Sous 12 mois'],
+  ['explore','🔭','Just exploring','Je me renseigne']]},
+];
+const optLabel = (qid, v) => { const q = Q.find(q=>q.id===qid); const o = q?.opts.find(o=>o[0]===v); return o ? (lang==='fr'?o[3]:o[2]) : '—'; };
+
+/* ================= SERVICES (AlgaePool's real offer → what each gap sells) ================= */
+const SVC = {
+ study:   {ic:'🧭', en:'Project study', fr:'Étude de projet',
+           d:{en:'Site framing note, production scenario, phased installation plan and operating recommendations.', fr:'Note de cadrage du site, scénario de production, plan d\'installation phasé et recommandations d\'exploitation.'}},
+ unit:    {ic:'📦', en:'AlgaePool 40ft container', fr:'Conteneur AlgaePool 40 pieds',
+           d:{en:'30 m², installed in 1 week, relocatable. Deep culture stays below 40 °C in arid heat.', fr:'30 m², installé en 1 semaine, déplaçable. La culture profonde reste sous 40 °C en climat aride.'}},
+ extend:  {ic:'➕', en:'AlgaePool extension for your farm', fr:'Extension AlgaePool pour votre ferme',
+           d:{en:'Add container capacity next to your ponds: production keeps going through the summer heat peaks.', fr:'Ajoutez de la capacité conteneur à côté de vos bassins : la production continue pendant les pics de chaleur.'}},
+ aiagent: {ic:'🤖', en:'AI management agent', fr:'Agent IA de gestion',
+           d:{en:'Reads your IoT data and tells your operator what to do each day: feed, harvest, warnings.', fr:'Lit vos données IoT et indique à votre opérateur quoi faire chaque jour : nutriments, récolte, alertes.'}},
+ equip:   {ic:'⚙️', en:'Ancillary production equipment', fr:'Équipements de production annexes',
+           d:{en:'Harvest filtration, drying, extrusion and packaging, sized to your yield.', fr:'Filtration de récolte, séchage, extrusion et conditionnement, dimensionnés à votre rendement.'}},
+ market:  {ic:'🛒', en:'Spirulina marketplace', fr:'Marketplace spiruline',
+           d:{en:'Sell your harvest to vetted buyers through AlgaePool, with traceable batches.', fr:'Vendez votre récolte à des acheteurs vérifiés via AlgaePool, avec des lots traçables.'}},
+ training:{ic:'🎓', en:'Training & support', fr:'Formation & accompagnement',
+           d:{en:'4 modules: read the culture, run the unit, protect quality, keep the system reliable. Theory + practice.', fr:'4 modules : lire la culture, conduire l\'unité, protéger la qualité, fiabiliser le système. Théorie + pratique.'}},
+ training1:{ic:'🎓', en:'Unit operation module', fr:'Module conduite d\'unité',
+           d:{en:'Your operator already has the basics: one focused module on starting up and piloting an AlgaePool.', fr:'Votre opérateur a déjà les bases : un module ciblé sur le démarrage et le pilotage d\'une AlgaePool.'}},
+ water:   {ic:'💧', en:'Water & culture-medium analysis', fr:'Analyse de l\'eau et du milieu',
+           d:{en:'Salinity, hardness (Ca, Mg) and pH decide your medium recipe and any pre-treatment.', fr:'Salinité, dureté (Ca, Mg) et pH déterminent la recette du milieu et un éventuel prétraitement.'}},
+ energy:  {ic:'⚡', en:'Energy plan', fr:'Plan énergétique',
+           d:{en:'Aeration and CO₂ dosing run 24/7: we size solar and backup so the culture never stops.', fr:'Aération et dosage CO₂ tournent 24 h/24 : nous dimensionnons solaire et secours pour que la culture ne s\'arrête jamais.'}},
+ season:  {ic:'🔥', en:'Season extension (winter heating)', fr:'Extension de saison (chauffage hivernal)',
+           d:{en:'Keeping the culture ≥ {h} °C adds ~{m} growing months (~+{kg} kg/yr per unit).', fr:'Garder la culture ≥ {h} °C ajoute ~{m} mois de croissance (~+{kg} kg/an par unité).'}},
+ monitor: {ic:'📡', en:'IoT Box: monitoring & traceability', fr:'Box IoT : suivi et traçabilité',
+           d:{en:'IoT sensors and operator app: alerts before the culture drifts, traceable harvests buyers trust.', fr:'Capteurs IoT et application opérateur : alertes avant que la culture dérive, récoltes traçables pour vos acheteurs.'}},
+ pilot:   {ic:'🤝', en:'Demo / pilot partnership', fr:'Démo / pilote en partenariat',
+           d:{en:'Start small with a demo or pilot unit, or a co-funded programme, before scaling.', fr:'Commencez petit avec une démo, un pilote ou un programme cofinancé, avant de passer à l\'échelle.'}},
+};
+
+/* ================= STATE ================= */
+const SRC = new URLSearchParams(location.search).get('src') || 'web';
+let S = fresh();
+function fresh(){ return {step:0, lat:null, lon:null, place:'', climate:null, a:{}, contact:{}, want:[], chat:[], src:SRC}; }
+const MONTHS = {en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],fr:['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']};
+const DAYS = [31,28.25,31,30,31,30,31,31,30,31,30,31];
+let map, marker, chart;
+
+/* ================= CLIMATE: 3 full years, averaged by month ================= */
+async function fetchClimate(lat, lon){
+  const y = new Date().getFullYear();
+  const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&start_date=${y-3}-01-01&end_date=${y-1}-12-31&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,shortwave_radiation_sum,precipitation_sum&timezone=auto`;
+  try {
+    const j = await (await fetch(url)).json(); const d = j.daily;
+    const m = Array.from({length:12}, () => ({mx:[],mn:[],me:[],sr:[],p:0}));
+    d.time.forEach((tm,i) => { const k = +tm.slice(5,7)-1;
+      d.temperature_2m_max[i]!=null && m[k].mx.push(d.temperature_2m_max[i]);
+      d.temperature_2m_min[i]!=null && m[k].mn.push(d.temperature_2m_min[i]);
+      d.temperature_2m_mean[i]!=null && m[k].me.push(d.temperature_2m_mean[i]);
+      d.shortwave_radiation_sum[i]!=null && m[k].sr.push(d.shortwave_radiation_sum[i]);
+      m[k].p += d.precipitation_sum[i]||0; });
+    const avg = a => a.reduce((x,y)=>x+y,0)/(a.length||1), r1 = x => +x.toFixed(1);
+    return { max:m.map(x=>r1(avg(x.mx))), min:m.map(x=>r1(avg(x.mn))), mean:m.map(x=>r1(avg(x.me))), sun:m.map(x=>r1(avg(x.sr))),
+             rain:Math.round(m.reduce((s,x)=>s+x.p,0)/3), source:`Open-Meteo ERA5, ${y-3}–${y-1}`, years:3,
+             days:m.map(x=>x.me.map(v=>Math.round(v*10)/10)) };  // daily means kept: growth is computed day by day
+  } catch(e){ // offline fallback: typical southern Tunisia profile
+    return { max:[17,19,22,25,29,33,36,36,32,28,22,18], min:[7,8,10,13,17,21,24,25,22,18,12,8], mean:[12,13.5,16,19,23,27,30,30.5,27,23,17,13],
+             sun:[11,14,18,22,25,27,27,24,20,15,12,10], rain:180, source:'offline sample (southern Tunisia)' };
+  }
+}
+async function reverseName(lat, lon){
+  try { const j = await (await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=${lang}`)).json();
+    return [j.city||j.locality, j.countryName].filter(Boolean).join(', ') || `${lat.toFixed(2)}, ${lon.toFixed(2)}`; }
+  catch { return `${lat.toFixed(2)}, ${lon.toFixed(2)}`; }
+}
+
+/* ================= SPIRULINA GROWTH MODEL ================= */
+function ctmi(T, R=RULES){ // Rosso et al. 1993; 0..1, equals 1 at Topt
+  const {Tmin:a, Topt:o, Tmax:b} = R; if (T <= a || T >= b) return 0;
+  return Math.max(0, ((T-b)*(T-a)**2) / ((o-a)*((o-a)*(T-o) - (o-b)*(o+a-2*T))));
+}
+function months(c, heated=false){
+  return c.max.map((mx,i) => {
+    const mean = c.mean?.[i] ?? (mx + c.min[i])/2;
+    let Tc = mean + RULES.cultureGain; if (heated) Tc = Math.max(Tc, RULES.heatedMin);
+    // Day-by-day when daily data exists (a few days at ≥ 39 °C hurt the culture even if the monthly mean looks fine; FAO 2008)
+    let fT = ctmi(Tc), hot = Tc >= RULES.hotDay ? DAYS[i] : 0, TcMax = Tc;
+    const dd = c.days?.[i];
+    if (dd?.length) {
+      const tcs = dd.map(d => heated ? Math.max(d + RULES.cultureGain, RULES.heatedMin) : d + RULES.cultureGain);
+      fT = tcs.reduce((s,x)=>s+ctmi(x),0)/tcs.length; hot = tcs.filter(x=>x>=RULES.hotDay).length/(c.years||3); TcMax = Math.max(...tcs);
+    }
+    const fL = Math.min(1, c.sun[i]*RULES.coverTransmission/RULES.lightSat);
+    const idx = fT*fL; return {Tc:+Tc.toFixed(1), fT, fL, idx, hot, TcMax, gm2:+(RULES.Pmax*idx).toFixed(1), grow: idx >= RULES.productiveIdx};
+  });
+}
+const kgPerUnit = M => Math.round(M.reduce((s,m,i)=>s + m.gm2*DAYS[i], 0) * RULES.unitArea / 1000);
+
+function assess(st){
+  const c = st.climate, a = st.a, M = months(c), H = months(c, true);
+  const annual = M.reduce((s,m,i)=>s+m.idx*DAYS[i],0)/365.25;
+  const grow = M.filter(m=>m.grow).length, growH = H.filter(m=>m.grow).length;
+  const kg = kgPerUnit(M), kgH = kgPerUnit(H), units = RULES.unitsBySpace[a.space] ?? 1;
+  const sunAvg = +(c.sun.reduce((x,y)=>x+y,0)/12).toFixed(1);
+  const peak = Math.max(...M.map(m=>m.Tc)), hottestAir = Math.max(...c.max);
+  const climateScore = Math.min(100, annual/RULES.goodSite*100);
+  const w = {tap:100, well:85, brackish:80, sea:55, unsure:50}[a.water] ?? 50;
+  const p = {grid:100, solar:80, generator:60, none:35}[a.power] ?? 50;
+  const sp = {s0:40, s1:85, s2:95, s3:100}[a.space] ?? 60;
+  const score = Math.round(climateScore*.6 + w*.17 + p*.13 + sp*.10);
+  const verdict = score>=70 ? 'good' : score>=50 ? 'ok' : 'hard';
+
+  // season label (first and last growing month in the longest run)
+  const gi = M.map((m,i)=>m.grow?i:-1).filter(i=>i>=0);
+  const MN = MONTHS[lang], from = gi.length ? MN[gi[0]] : '—', to = gi.length ? MN[gi[gi.length-1]] : '—';
+  const why = [];
+  why.push(['📅', t('why_season',{n:grow, from, to})]);
+  const hotDays = Math.round(M.reduce((s,m)=>s+m.hot,0));
+  if (hotDays >= 5 || peak >= 38) why.push(['🌡️', t('why_hotrisk',{d:hotDays, x:Math.round(Math.max(...M.map(m=>m.TcMax)))})]);
+  else why.push(['🌡️', t('why_peak',{x:peak.toFixed(0), y:Math.round(hottestAir)})]);
+  if (12-grow >= 2 && growH > grow) why.push(['❄️', t('why_winter',{n:12-grow, m:growH-grow})]);
+  why.push(['☀️', t(sunAvg>=17?'why_sun_good':sunAvg>=12?'why_sun_ok':'why_sun_low',{x:sunAvg})]);
+  why.push(['💧', t('why_water')[a.water] || t('why_water').unsure]);
+  why.push(['♻️', t('why_evap',{x:RULES.unitEvap})]);
+
+  // readiness: 5 conditions, each gap maps to a sellable service
+  const ready = {
+    climate: climateScore >= 55,
+    water: a.water === 'tap',
+    power: a.power === 'grid',
+    space: a.space && a.space !== 's0',
+    skills: a.skills === 'bio',
+    access: a.access === 'truck',
+  };
+  const nReady = Object.values(ready).filter(Boolean).length;
+  // Opportunity detection, following AlgaePool's own rules:
+  //  non-specialist → training & support · new project → 40ft container + IoT Box & AI
+  //  active farm → IoT/AI Box or AlgaePool extension · other needs → study, ancillary equipment, marketplace
+  const active = a.maturity === 'active' || a.maturity === 'expand';
+  const svc = [['study','core']];
+  if (active) { svc.push(['monitor','core'], ['aiagent','core'], ['extend', a.maturity==='expand' ? 'core' : 'upsell']); }
+  else { svc.push(['unit','core'], ['monitor','core'], ['aiagent','upsell']); }
+  svc.push(a.skills === 'bio' ? ['training1','upsell'] : ['training','gap']);
+  svc.push(['water', ready.water ? 'upsell' : 'gap']);  // tap-water hardness varies too (Ca/Mg precipitation)
+  if (!ready.power) svc.push(['energy','gap']);
+  if (growH - grow >= 2) svc.push(['season','upsell']);
+  if (active || a.goal === 'sell') svc.push(['equip','upsell']);
+  if (a.goal === 'sell' || active) svc.push(['market','upsell']);
+  if (a.who === 'ngo' || a.goal === 'research' || a.budget === 'b0' || a.when === 'explore') svc.push(['pilot','entry']);
+
+  const intent = ({now:2, year:1, explore:0}[a.when] ?? 0) + ({b0:0, b1:1, b2:2, b3:2}[a.budget] ?? 0);
+  const temp = (score>=65 && intent>=3) ? 'Hot' : ((score>=50 && intent>=2) || intent>=3) ? 'Warm' : 'Cold';
+  return {hotDays, score, verdict, why, M, H, grow, growH, kg, kgH, units, sunAvg, peak, temp, ready, nReady, svc,
+    hottest: hottestAir, coldest: Math.min(...c.min), climateScore: Math.round(climateScore)};
+}
+const svcText = (id, r) => L2(SVC[id].d).replace(/\{(\w+)\}/g, (_,k)=>({h:RULES.heatedMin, m:r.growH-r.grow, kg:r.kgH-r.kg})[k]);
+
+/* ================= LEADS STORE ================= */
+const loadLeads = () => { const L = JSON.parse(localStorage.leads4 || 'null'); return L ?? seedLeads(); };
+const saveLeads = L => localStorage.leads4 = JSON.stringify(L);
+function seedLeads(){
+  const demo = [
+   ['Demo · Coopérative Oasis', 'Kébili, Tunisia', 33.70, 8.97, '+21655000001', {who:'coop',maturity:'active',goal:'sell',water:'brackish',power:'solar',access:'truck',space:'s3',skills:'motivated',budget:'b3',when:'now'}, ['study','training','monitor','market'],
+    {max:[17.5,20.4,24.6,28.9,33.6,38.6,41.4,40.4,35.6,29.7,23,18.3],min:[4.6,6.2,9.6,13.4,18,22.6,25.4,25.6,22.2,17,10.5,5.9],mean:[10.9,13.2,17.1,21.1,25.8,30.6,33.4,32.9,28.7,23.2,16.6,11.9],sun:[11.6,15,19.2,23.3,26,27.8,28,25.4,20.7,16,12.4,10.6],rain:95,source:'Open-Meteo ERA5 (demo)'}],
+   ['Demo · Ferme Bleue', 'Sfax, Tunisia', 34.74, 10.76, '+21655000002', {who:'farmer',maturity:'new',goal:'diversify',water:'well',power:'grid',access:'truck',space:'s1',skills:'bio',budget:'b2',when:'year'}, ['study'],
+    {max:[17.2,18.4,20.8,23.6,27.2,31.2,33.6,34.3,31.4,27.4,22.3,18.4],min:[7.4,8.1,10.2,13,16.8,21,23.6,24.4,22.2,18.4,13,9],mean:[12.1,13.1,15.4,18.2,21.9,26.1,28.6,29.3,26.6,22.7,17.4,13.5],sun:[10.8,13.9,17.8,22,25,27.2,27.4,24.4,19.8,15.2,11.6,9.8],rain:210,source:'Open-Meteo ERA5 (demo)'}],
+   ['Demo · Green Start SARL', 'Bizerte, Tunisia', 37.27, 9.87, '', {who:'company',maturity:'new',goal:'research',water:'unsure',power:'grid',access:'unsure',space:'s0',skills:'hire',budget:'b0',when:'explore'}, [],
+    {max:[15.6,16.2,18.3,21,24.8,29.1,32.2,32.8,29.2,25.2,20.4,16.8],min:[7.6,7.5,9,11.1,14.6,18.8,21.7,22.4,20.2,16.8,12.4,9.1],mean:[11.4,11.7,13.5,15.9,19.6,23.9,27,27.6,24.6,20.9,16.3,12.8],sun:[8.2,11.2,15.3,19.6,23.4,26.2,26.6,23.2,17.8,12.8,9,7.4],rain:640,source:'Open-Meteo ERA5 (demo)'}],
+  ];
+  const L = demo.map(([name, place, lat, lon, phone, a, want, climate], i) => ({lat, lon, place, a, want, climate, contact:{name, phone},
+    id:'d'+i, at: Date.now()-i*3600e3*7, src: ['fair','web','flyer'][i], status: i===0?'booked':'new',
+    slot: i===0 ? 'Thu 10:00' : undefined, slotISO: i===0 ? nextWeekday(4, 10) : undefined,
+    chat: i===0 ? [{q:'Who will take the operator training, and how many people?', a:'Two young members of the cooperative, both motivated, no lab background.'},
+                   {q:'Where will you sell your spirulina?', a:'Local pharmacies in Kébili and Douz, maybe export later.'},
+                   {q:'Do you have a recent analysis of your well water?', a:'No, but the water is a bit salty.'}] : []}));
+  saveLeads(L); return L;
+}
+const nextWeekday = (dow, h) => { const d = new Date(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7 || 7)); d.setHours(h,0,0,0); return d.toISOString(); };
+const updateLead = (id, f) => { const L = loadLeads(); const l = L.find(x=>x.id===id); if (l){ f(l); saveLeads(L); } };
+
+/* ================= AI (Claude, optional) ================= */
+let Anthropic = null;
+async function claude(prompt){
+  const key = localStorage.aiKey; if (!key) return null;
+  try {
+    Anthropic ??= (await import('https://esm.sh/@anthropic-ai/sdk')).default;
+    const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true });
+    const msg = await client.beta.messages.create({
+      model: 'claude-opus-5-5', max_tokens: 2000,
+      output_config: { effort: 'low' },
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+      system: "You are AlgaePool's spirulina expert. AlgaePool (Tunisia, Startup Act label) turns shipping containers into 30 m² spirulina units: 2 m deep covered culture that stays below 40 °C in arid heat, ~30 L/day evaporation (about 20x less than an open pond), works with brackish water, installs in 1 week, relocatable. Services: project study, container unit, operator training (4 modules: read the culture, run the unit, protect quality, keep the system reliable), water/medium analysis, energy planning, remote IoT monitoring and harvest traceability, demo/pilot partnerships. Spirulina (Arthrospira platensis) grows from ~15 °C, best ~35 °C, dies above ~42 °C; it needs an alkaline bicarbonate medium (pH ~9.5–10.5). Be concrete, warm and short. Never invent prices. Figures from the site check are indicative.",
+      messages: [{ role: 'user', content: prompt }],
+    });
+    if (msg.stop_reason === 'refusal') return null;
+    return msg.content.filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+  } catch (e) { console.warn(e); return '⚠️ AI unavailable: ' + (e.message || e); }
+}
+const leadContext = st => { const r = st.res || assess(st); return JSON.stringify({place: st.place,
+  answers: Object.fromEntries(Object.entries(st.a).map(([k,v])=>[k, optLabel(k,v)])),
+  estimated_culture_temp_C_by_month: r.M.map(m=>m.Tc), growth_g_m2_day_by_month: r.M.map(m=>m.gm2), solar_MJ_m2_day: st.climate.sun, rain_mm_year: st.climate.rain,
+  site_check: {score:r.score, verdict:r.verdict, growing_months:r.grow, kg_per_unit_year:r.kg, room_for_units:r.units, readiness:r.ready, lead_temperature:r.temp},
+  recommended_services: r.svc.map(([id,k])=>SVC[id].en+' ('+k+')'), services_client_ticked: (st.want||[]).map(id=>SVC[id].en), advisor_chat: (st.chat||[]).map(m=>({q:m.q, a:m.a})), lead_source: st.src||'web'}); };
+
+/* ================= SHARED VISUALS ================= */
+function calSVG(r, W=720, H=200){
+  const pad = 26, bw = (W-pad*2)/12, top = 26, base = H-40, h = base-top, mx = RULES.Pmax;
+  let s = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Mono, monospace">`;
+  s += `<line x1="${pad}" x2="${W-pad}" y1="${base}" y2="${base}" stroke="#e3e8d9"/>`;
+  r.M.forEach((m,i) => {
+    const x = pad + i*bw + 6, w = bw-12, hh = m.gm2/mx*h, hH = r.H[i].gm2/mx*h;
+    if (hH - hh > 1) s += `<rect x="${x}" y="${base-hH}" width="${w}" height="${hH}" rx="5" fill="none" stroke="#89b620" stroke-dasharray="3 3"/>`;
+    s += `<rect x="${x}" y="${base-hh}" width="${w}" height="${Math.max(hh,1.5)}" rx="5" fill="${m.grow?'#b3ed2c':'#e3e8d9'}"/>`;
+    if (m.grow) s += `<text x="${x+w/2}" y="${base-hh-6}" text-anchor="middle" font-size="11" fill="#214539" font-weight="600">${m.gm2.toFixed(0)}</text>`;
+    s += `<text x="${x+w/2}" y="${base+15}" text-anchor="middle" font-size="11" fill="#152822">${MONTHS[lang][i]}</text>`;
+    s += `<text x="${x+w/2}" y="${base+29}" text-anchor="middle" font-size="9.5" fill="${m.Tc>=40?'#e0523a':'#57756b'}">${Math.round(m.Tc)}°</text>`;
+  });
+  s += `<text x="${pad}" y="14" font-size="10" fill="#57756b">g/m²/${lang==='fr'?'jour':'day'} · ${lang==='fr'?'temp. culture':'culture temp.'} · <tspan fill="#89b620">┄ ${lang==='fr'?'avec chauffage hivernal':'with winter heating'}</tspan></text></svg>`;
+  return s;
+}
+const ring = (score, verdict) => { const col = {good:'#89b620', ok:'#e0a12a', hard:'#e0523a'}[verdict];
+  return `<div class="ring" style="background:conic-gradient(${col} ${score*3.6}deg,#f1f3ed 0)"><div><span>${score}</span></div></div>`; };
+const readyKeys = [['climate','🌤️'],['water','💧'],['power','⚡'],['access','🚛'],['space','📐'],['skills','🎓']];
+const waLink = (num, text) => `https://wa.me/${(num||'').replace(/\D/g,'')}?text=${encodeURIComponent(text)}`;
+const qrSVG = (text, size='180px') => { try { const q = qrcode(0,'M'); q.addData(text); q.make();
+  return q.createSvgTag({cellSize:4, margin:2, scalable:true}).replace('<svg ', `<svg style="width:${size};height:${size};display:block;margin:auto" `); } catch(e){ return ''; } };
+const appUrl = src => (CONFIG.publicUrl || (location.origin + location.pathname)) + '?src=' + encodeURIComponent(src);
+const SOURCES = {web:['🌐','Website','Site web'], fair:['🎪','Fair / event','Salon / événement'], flyer:['📄','Flyer','Flyer'], container:['📦','On the container','Sur le conteneur'], social:['📱','Social media','Réseaux sociaux'], report:['🧾','PDF report','Rapport PDF']};
+window.showQR = src => {
+  const url = appUrl(src), [ic,en,fr] = SOURCES[src];
+  document.getElementById('qrTitle').textContent = `${ic} ${lang==='fr'?'Affiche QR':'QR poster'} · ${lang==='fr'?fr:en}`;
+  document.getElementById('qrSub').textContent = url + (location.protocol==='file:'||/localhost|127\.0/.test(location.host) && !CONFIG.publicUrl ? (lang==='fr'?' (local : définissez CONFIG.publicUrl après déploiement)':' (local: set CONFIG.publicUrl once deployed)') : '');
+  document.getElementById('qrBox').innerHTML = qrSVG(url, '220px');
+  document.getElementById('qrPrint').onclick = () => { document.getElementById('report').innerHTML = posterHTML(url, src); setTimeout(()=>print(), 300); };
+  document.getElementById('qrModal').classList.add('on');
+};
+const posterHTML = (url, src) => `<div class="rp-top" style="padding:22mm 18mm 16mm"><div class="blob"></div><div class="rp-brand"><img src="logo.svg" width="30" height="30" alt=""> AlgaePool</div>
+  <h1 style="font-size:38pt;line-height:1.05;margin-top:14mm">${t('heroT')}</h1><p style="font-size:15pt;margin-top:5mm">${lang==='fr'?'Diagnostic de site gratuit en 3 minutes. Scannez avec votre téléphone.':'Free 3-minute site check. Scan with your phone.'}</p></div>
+  <div style="flex:1;display:grid;place-items:center;padding:10mm">${qrSVG(url,'120mm')}</div>
+  <div style="padding:0 18mm 16mm;display:flex;justify-content:space-between;align-items:end;font:500 11pt 'IBM Plex Mono';color:var(--forest)">
+   <div>✓ ${lang==='fr'?'Climat réel de votre parcelle':'Real climate for your plot'}<br>✓ ${lang==='fr'?'Score spiruline instantané':'Instant spirulina score'}<br>✓ ${lang==='fr'?'Appel gratuit avec un ingénieur':'Free call with an engineer'}</div>
+   <div style="text-align:right">${CONFIG.site}<br><span style="font-size:8pt;color:var(--mut)">src=${src}</span></div></div>`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ================= RENDER: CLIENT ================= */
+const app = document.getElementById('app');
+const TOTAL = 3 + Q.length + 1;
+const bar = n => `<div class="bar"><i style="width:${Math.min(100, n/TOTAL*100)}%"></i></div>`;
+
+function render(){
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  document.getElementById('langBtn').textContent = lang==='en' ? 'FR' : 'EN';
+  if (currentView === 'sales') return renderSales();
+  const s = S.step;
+  if (s === 0) app.innerHTML = `<div class="card hero fade"><div class="blob"></div><div class="eyebrow" style="color:var(--lime)">${t('eyebrow')}</div>
+    <h1>${t('heroT')}</h1><p class="sub">${t('heroS')}</p>
+    <div class="facts"><div><b>3 ${lang==='fr'?'ans':'yrs'}</b><span>${t('f1')}</span></div><div><b>15–35–42 °C</b><span>${t('f2')}</span></div><div><b>${lang==='fr'?'Gratuit':'Free'}</b><span>${t('f3')}</span></div></div>
+    <div class="row"><span></span><button class="pri" onclick="go(1)">${t('start')} →</button></div></div>`;
+  else if (s === 1) renderMap();
+  else if (s === 2) renderClimate();
+  else if (s >= 3 && s < 3+Q.length) renderQ(Q[s-3]);
+  else if (s === 3+Q.length) renderContact();
+  else renderResult();
+}
+window.go = n => { S.step = n; render(); window.scrollTo(0,0); };
+
+function renderMap(){
+  app.innerHTML = `<div class="card fade">${bar(1)}<div class="eyebrow">01 · ${lang==='fr'?'Site':'Site'}</div><h2>${t('mapT')}</h2><p class="sub">${t('mapS')}</p>
+   <div style="display:flex;gap:8px"><input id="q" placeholder="${t('search')}" onkeydown="if(event.key==='Enter')searchTown()"><button onclick="searchTown()">🔎</button></div>
+   <div id="map"></div><div class="muted" id="where">${S.place?'📍 '+esc(S.place):''}</div>
+   <div class="row"><button onclick="go(0)">← ${t('back')}</button><button class="dark" id="nx" ${S.lat?'':'disabled'} onclick="loadClimate()">${t('next')} →</button></div></div>`;
+  map = L.map('map').setView(S.lat ? [S.lat,S.lon] : [34.0, 9.5], S.lat ? 12 : 6);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution:'Imagery © Esri', maxZoom:19}).addTo(map);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {attribution:'© OpenStreetMap © CARTO', subdomains:'abcd', maxZoom:19}).addTo(map);
+  marker = S.lat ? L.marker([S.lat,S.lon]).addTo(map) : null;
+  map.on('click', e => pin(e.latlng.lat, e.latlng.lng));
+}
+async function pin(lat, lon){
+  S.lat = lat; S.lon = lon; S.climate = null;
+  if (marker) marker.setLatLng([lat,lon]); else marker = L.marker([lat,lon]).addTo(map);
+  document.getElementById('nx').disabled = false;
+  document.getElementById('where').textContent = '📍 …';
+  S.place = await reverseName(lat, lon);
+  document.getElementById('where').textContent = '📍 ' + S.place;
+}
+window.searchTown = async () => {
+  const q = document.getElementById('q').value.trim(); if (!q) return;
+  try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=${lang}`)).json();
+    const g = j.results?.[0]; if (!g) return; map.setView([g.latitude, g.longitude], 12); await pin(g.latitude, g.longitude); } catch {}
+};
+window.loadClimate = async () => {
+  if (!S.climate){ app.querySelector('.card').innerHTML = `${bar(1.5)}<h2><span class="spin"></span> ${t('loading')}</h2>`; S.climate = await fetchClimate(S.lat, S.lon); }
+  go(2);
+};
+
+function renderClimate(){
+  const c = S.climate, M = months(c), sunAvg = (c.sun.reduce((a,b)=>a+b,0)/12).toFixed(1);
+  const hi = c.max.indexOf(Math.max(...c.max)), lo = c.min.indexOf(Math.min(...c.min));
+  app.innerHTML = `<div class="card fade">${bar(2)}<div class="eyebrow">02 · ${t('climate')}</div><h2>${t('climT')}</h2><p class="sub">📍 ${esc(S.place)} · ${t('climS')}</p>
+   <canvas id="ch" height="140"></canvas>
+   <div class="kpis"><div class="kpi"><small>☀️ ${t('sun')}</small><div>${sunAvg} <span class="muted">MJ/m²/d</span></div></div>
+    <div class="kpi"><small>🔥 ${t('hot')}</small><div>${MONTHS[lang][hi]} · ${c.max[hi]}°C</div></div>
+    <div class="kpi"><small>❄️ ${t('cold')}</small><div>${MONTHS[lang][lo]} · ${c.min[lo]}°C</div></div>
+    <div class="kpi"><small>🌧️ ${t('rain')}</small><div>${c.rain} mm</div></div></div>
+   <div class="muted">Source: ${c.source}</div>
+   <div class="row"><button onclick="go(1)">← ${t('back')}</button><button class="dark" onclick="go(3)">${t('next')} →</button></div></div>`;
+  chart?.destroy();
+  Chart.defaults.font.family = "'IBM Plex Sans', system-ui"; Chart.defaults.color = '#57756b';
+  chart = new Chart(document.getElementById('ch'), {type:'line', data:{labels:MONTHS[lang], datasets:[
+    {label:t('ideal'), data:Array(12).fill(39), borderColor:'transparent', backgroundColor:'rgba(179,237,44,.22)', fill:'+1', pointRadius:0},
+    {label:'_', data:Array(12).fill(30), borderColor:'transparent', pointRadius:0, fill:false},
+    {label:t('cultT'), data:M.map(m=>m.Tc), borderColor:'#89b620', backgroundColor:'#89b620', borderWidth:3, tension:.35},
+    {label:t('maxT'), data:c.max, borderColor:'#e0523a', backgroundColor:'#e0523a', borderDash:[4,4], tension:.35},
+    {label:t('minT'), data:c.min, borderColor:'#45a1a1', backgroundColor:'#45a1a1', borderDash:[4,4], tension:.35}]},
+   options:{plugins:{legend:{labels:{filter:i=>i.text!=='_', usePointStyle:true}}}, scales:{y:{title:{display:true,text:'°C'}, grid:{color:'#f1f3ed'}}, x:{grid:{display:false}}}, animation:{duration:900}}});
+}
+
+function renderQ(q){
+  const i = Q.indexOf(q), v = S.a[q.id];
+  app.innerHTML = `<div class="card fade">${bar(3+i)}<div class="eyebrow">${String(i+3).padStart(2,'0')} · ${i+1} / ${Q.length}</div><h2>${q[lang]}</h2><div style="height:14px"></div>
+   <div class="opts">${q.opts.map(o=>`<button class="opt ${v===o[0]?'sel':''}" onclick="pick('${q.id}','${o[0]}')"><b>${o[1]}</b>${lang==='fr'?o[3]:o[2]}${o[4]?`<small>${lang==='fr'?o[5]:o[4]}</small>`:''}</button>`).join('')}</div>
+   <div class="row"><button onclick="go(${S.step-1})">← ${t('back')}</button><span class="muted">${'●'.repeat(i+1)}${'○'.repeat(Q.length-i-1)}</span></div></div>`;
+}
+window.pick = (id, v) => { S.a[id] = v; render(); setTimeout(() => go(S.step+1), 180); };
+
+function renderContact(){
+  const c = S.contact;
+  app.innerHTML = `<div class="card fade">${bar(TOTAL-0.5)}<div class="eyebrow">${lang==='fr'?'Dernière étape':'Last step'}</div><h2>${t('contactT')}</h2><p class="sub">${t('contactS')}</p>
+   <label>${t('name')}</label><input id="cn" value="${esc(c.name)}" autocomplete="name">
+   <label>${t('phone')}</label><input id="cp" value="${esc(c.phone)}" type="tel" autocomplete="tel" placeholder="+216 …">
+   <label>${t('email')}</label><input id="ce" value="${esc(c.email)}" type="email" autocomplete="email">
+   <div class="row"><button onclick="go(${S.step-1})">← ${t('back')}</button><button class="pri" id="sb" onclick="submitLead()">${t('see')} →</button></div></div>`;
+}
+window.submitLead = () => {
+  const name = document.getElementById('cn').value.trim(), phone = document.getElementById('cp').value.trim();
+  if (!name || !phone) { (name?document.getElementById('cp'):document.getElementById('cn')).focus(); return; }
+  S.contact = {name, phone, email: document.getElementById('ce').value.trim()};
+  S.id = 'l'+Date.now(); S.at = Date.now();
+  const L = loadLeads(); L.unshift({...S, step:undefined, status:'new'}); saveLeads(L);
+  const r = assess(S);
+  notifyTeam(`🌿 New AlgaePool lead (${S.src})\n${name} · ${S.place}\nSite ${r.score}/100 · ${r.temp} · readiness ${r.nReady}/6\nPack: ${r.svc.filter(([,k])=>k!=='entry').slice(0,4).map(([id])=>SVC[id].en).join(', ')}\n☎ ${phone}`);
+  go(S.step+1);
+};
+
+function renderResult(){
+  const r = S.res = assess(S);
+  const ico = {good:'🟢', ok:'🟡', hard:'🔴'}[r.verdict];
+  const msg = `${lang==='fr'?'Bonjour AlgaePool ! Je viens de faire le diagnostic pour':'Hello AlgaePool! I just did the site check for'} ${S.place}: ${r.score}/100. ${lang==='fr'?'Intéressé par':'Interested in'}: ${(S.want.length?S.want:['study']).map(id=>L2(SVC[id])).join(', ')}. — ${S.contact.name}`;
+  const contactBtn = CONFIG.whatsapp
+    ? `<a href="${waLink(CONFIG.whatsapp, msg)}" target="_blank"><button>${t('wa')}</button></a>`
+    : `<a href="mailto:${CONFIG.email}?subject=${encodeURIComponent('Site check · '+S.place)}&body=${encodeURIComponent(msg)}"><button>${t('mail')}</button></a>`;
+  app.innerHTML = `<div class="card fade">${bar(TOTAL)}
+   <div class="score">${ring(r.score, r.verdict)}
+   <div><div class="eyebrow">${t('yourSite')} · 📍 ${esc(S.place)}</div><h1 style="font-size:28px;margin-top:6px">${ico} ${t(r.verdict)}</h1>
+     <div class="muted">${lang==='fr'?'Score climat':'Climate score'} ${r.climateScore}/100 · ${t('readyS',{n:r.nReady}).split('.')[0]}</div></div></div>
+   <div class="kpis"><div class="kpi"><small>📅 ${t('prod')}</small><div>${r.grow} / 12</div></div>
+    <div class="kpi"><small>📦 ${t('est')}</small><div>~${r.kg} kg/${lang==='fr'?'an':'yr'}</div></div>
+    <div class="kpi"><small>📐 ${t('units')}</small><div>${t('unitsV',{n:r.units})}</div></div>
+    <div class="kpi"><small>🌡️ ${t('cult')}</small><div>${Math.round(Math.min(...r.M.map(m=>m.Tc)))}–${Math.round(r.peak)} °C</div></div></div>
+   <h3>${t('cal')}</h3><p class="muted" style="margin-top:-6px">${t('calS')}</p><div class="cal">${calSVG(r)}</div>
+   <h3>${lang==='fr'?'Ce que nous avons trouvé':'What we found'}</h3>
+   <ul class="why">${r.why.map(([i,x])=>`<li>${i} ${x}</li>`).join('')}</ul>
+   <div id="aiClient"></div>
+   <h3>${t('readyT')}</h3><p class="muted" style="margin-top:-6px">${t('readyS',{n:r.nReady})}</p>
+   <div class="ready">${readyKeys.map(([k,i])=>`<div class="${r.ready[k]?'ok':'gap'}"><b>${r.ready[k]?'✓':i}</b>${t('r_'+k)}</div>`).join('')}</div>
+   <h3>${t('svcT')}</h3><p class="muted" style="margin-top:-6px">${t('svcS')}</p>
+   <div class="svcs" id="svcs">${svcCards(r)}</div>
+   <div class="ctas">${S.slot ? bookedHTML() : `<button class="pri" onclick="openBook()">${t('book')}</button>`}
+    ${contactBtn}
+    <button onclick="printReport()">${t('pdf')}</button></div>
+   <p class="method">${t('disclaimer')} ${t('method',{p:RULES.Pmax, a:RULES.unitArea})}</p>
+   <div class="chat" id="agent"></div>
+   <div class="row"><span></span><button onclick="S=fresh();go(0)">↻ ${t('again')}</button></div></div>`;
+  renderAgent();
+  if (localStorage.aiKey) {
+    const box = document.getElementById('aiClient'); box.innerHTML = `<div class="ai"><span class="spin"></span> Claude…</div>`;
+    claude(`Write 3 short sentences in ${lang==='fr'?'French':'English'} for this prospective client: what their site check means, which gap matters most, and the single best next step. Data: ${leadContext(S)}`).then(x => box.innerHTML = x ? `<div class="ai">✨ ${esc(x)}</div>` : '');
+  }
+}
+const svcCards = r => r.svc.map(([id,kind]) => { const on = S.want.includes(id);
+  const tag = {core:'', gap:lang==='fr'?'comble un manque':'closes a gap', upsell:lang==='fr'?'option':'add-on', entry:lang==='fr'?'pour démarrer':'easy start'}[kind];
+  return `<button class="svc ${on?'on':''}" onclick="toggleSvc('${id}')"><span class="ic">${SVC[id].ic}</span><span class="tx"><b>${L2(SVC[id])}</b>${tag?`<span class="tagc">${tag}</span>`:''}<p>${svcText(id,r)}</p></span><span class="ck">${on?t('added'):t('interested')}</span></button>`; }).join('');
+window.toggleSvc = id => {
+  S.want = S.want.includes(id) ? S.want.filter(x=>x!==id) : [...S.want, id];
+  updateLead(S.id, l => l.want = S.want);
+  document.getElementById('svcs').innerHTML = svcCards(S.res);
+};
+window.askAI = async () => {
+  const q = document.getElementById('askq').value.trim(); if (!q) return;
+  const out = document.getElementById('askout'); out.innerHTML = `<div class="ai"><span class="spin"></span></div>`;
+  const x = await claude(`A prospective client asks: "${q}". Answer in ${lang==='fr'?'French':'English'} in at most 4 sentences, using their site data where relevant, and point to the matching AlgaePool service or the free study call if it needs an engineer. Data: ${leadContext(S)}`);
+  out.innerHTML = `<div class="ai">${x ? '✨ '+esc(x) : (lang==='fr' ? "Bonne question ! Un ingénieur AlgaePool y répondra pendant votre appel d'étude gratuit." : "Great question! An AlgaePool engineer will answer it during your free study call.")}</div>`;
+};
+/* ---- Booking: AlgaePool's Google Calendar appointment page if configured, else in-app slots + Google Calendar / .ics ---- */
+window.openBook = () => {
+  const g = localStorage.gBook || CONFIG.bookingUrl;
+  if (g) { window.open(g, '_blank'); return book(null, lang==='fr'?'via Google Agenda':'via Google Calendar'); }
+  const d = new Date(), slots = [];
+  for (let i=1; slots.length<4; i++){ const x = new Date(d); x.setDate(d.getDate()+i); if (x.getDay()%6===0) continue; x.setHours(i%2?14:10,0,0,0); slots.push(x); }
+  document.getElementById('slots').innerHTML = slots.map(x => { const lbl = `${x.toLocaleDateString(lang,{weekday:'short',day:'numeric',month:'short'})} · ${x.getHours()}:00`;
+    return `<button class="opt" onclick="book('${x.toISOString()}','${lbl}')"><b>📅</b>${lbl}</button>`; }).join('');
+  document.getElementById('bookModal').classList.add('on');
+};
+window.book = (iso, label) => {
+  S.slot = label; S.slotISO = iso; updateLead(S.id, l => { l.status='booked'; l.slot=label; l.slotISO=iso; });
+  document.getElementById('bookModal').classList.remove('on');
+  notifyTeam(`📅 Call booked: ${S.contact.name} · ${S.place} · ${label}\n☎ ${S.contact.phone}`);
+  const c = document.querySelector('.ctas .pri'); if (c) c.outerHTML = bookedHTML();
+};
+const gcalFmt = d => new Date(d).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+const gcalLink = (title, iso, details, loc) => { const st = new Date(iso), en = new Date(st.getTime()+30*60e3);
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${gcalFmt(st)}/${gcalFmt(en)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(loc||'')}`; };
+window.downloadICS = (title, iso, details) => { const st = new Date(iso), en = new Date(st.getTime()+30*60e3);
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AlgaePool//Site Check//EN','BEGIN:VEVENT',`UID:${Date.now()}@algaepool`,`DTSTAMP:${gcalFmt(new Date())}`,`DTSTART:${gcalFmt(st)}`,`DTEND:${gcalFmt(en)}`,`SUMMARY:${title}`,`DESCRIPTION:${details.replace(/\n/g,'\\n')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download = 'algaepool-call.ics'; a.click(); };
+function bookedHTML(){
+  const title = lang==='fr' ? 'Appel d\'étude AlgaePool' : 'AlgaePool study call', det = `${S.place} · ${t('yourSite')} ${S.res?.score ?? ''}/100\n${CONFIG.email}`;
+  return `<div class="ai" style="width:100%;margin:0 0 4px">${t('booked')} <b>${esc(S.slot)}</b>${S.slotISO ? `<div class="ctas" style="margin-top:10px">
+    <a href="${gcalLink(title, S.slotISO, det)}" target="_blank"><button>📅 ${lang==='fr'?'Ajouter à Google Agenda':'Add to Google Calendar'}</button></a>
+    <button onclick="downloadICS('${title.replace(/'/g,"\\'")}','${S.slotISO}','${det.replace(/\n/g,' · ').replace(/'/g,"\\'")}')">⬇️ .ics</button></div>` : ''}</div>`;
+}
+
+/* ---- Team alerts: Telegram bot (works from the browser) ---- */
+async function notifyTeam(text){
+  const tok = localStorage.tgTok, chat = localStorage.tgChat; if (!tok || !chat) return false;
+  try { const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage?chat_id=${encodeURIComponent(chat)}&text=${encodeURIComponent(text)}`); return (await r.json()).ok; }
+  catch(e){ console.warn(e); return false; }
+}
+window.notifyTeam = notifyTeam;
+
+/* ---- AI advisor agent: asks the client 3 adaptive questions about their gaps, proposes a pack, scores the lead for sales ---- */
+const AGQ = {
+ skills:{q:{en:'Who would take the operator training, and how many people?',fr:'Qui suivrait la formation opérateur, et combien de personnes ?'}, c:[['Me','Moi'],['A family member','Un proche'],['1–2 employees','1–2 employés'],['A team of 3+','Une équipe de 3+']], want:{}},
+ farm:{q:{en:'How much spirulina do you produce today?',fr:'Combien de spiruline produisez-vous aujourd\'hui ?'}, c:[['< 50 kg/yr','< 50 kg/an'],['50–500 kg/yr','50–500 kg/an'],['> 500 kg/yr','> 500 kg/an']], want:{}},
+ market:{q:{en:'Where would you sell your spirulina?',fr:'Où vendriez-vous votre spiruline ?'}, c:[['Local shops / pharmacies','Commerces / pharmacies'],['My own brand online','Ma marque en ligne'],['Export','Export'],['I need buyers','J\'ai besoin d\'acheteurs']], want:{3:'market'}},
+ water:{q:{en:'Do you have a recent analysis of your water (salinity, hardness)?',fr:'Avez-vous une analyse récente de votre eau (salinité, dureté) ?'}, c:[['Yes, I can share it','Oui, je peux la partager'],['No','Non'],['What is that?','C\'est quoi ?']], want:{1:'water',2:'water'}},
+ access:{q:{en:'How far is the nearest road a large truck can use?',fr:'À quelle distance est la route la plus proche pour un gros camion ?'}, c:[['< 1 km','< 1 km'],['1–5 km','1–5 km'],['Further','Plus loin']], want:{}},
+ fund:{q:{en:'Would you use financing (bank, BTS, donor programme)?',fr:'Utiliseriez-vous un financement (banque, BTS, bailleur) ?'}, c:[['Yes','Oui'],['Maybe','Peut-être'],['No, own funds','Non, fonds propres']], want:{0:'pilot',1:'pilot'}},
+ why:{q:{en:'What made you look into spirulina now?',fr:'Qu\'est-ce qui vous amène à la spiruline maintenant ?'}, c:[['Extra income','Revenu complémentaire'],['Nutrition','Nutrition'],['Water scarcity','Manque d\'eau'],['Curiosity','Curiosité']], want:{}},
+};
+function agentPlan(st){ const a = st.a, act = a.maturity && a.maturity !== 'new', ids = [];
+  if (a.skills !== 'bio') ids.push('skills'); if (act) ids.push('farm'); if (a.goal === 'sell' || act) ids.push('market');
+  if (a.water !== 'tap') ids.push('water'); if (a.access !== 'truck') ids.push('access'); if (a.budget === 'b0') ids.push('fund'); ids.push('why');
+  return ids.slice(0,3); }
+const packOf = r => r.svc.filter(([,k]) => k==='core' || k==='gap').map(([id])=>id);
+function renderAgent(){
+  const box = document.getElementById('agent'); if (!box) return;
+  const plan = agentPlan(S), first = (S.contact.name||'').split(' ')[0], done = S.chat.length >= plan.length;
+  let h = `<div class="hd"><div class="av">🤖</div><div><b class="disp">${lang==='fr'?'Conseiller AlgaePool':'AlgaePool advisor'}</b><div class="muted">${localStorage.aiKey?'Claude · ':''}${lang==='fr'?'3 questions pour préparer votre pack':'3 questions to prepare your pack'}</div></div></div>`;
+  h += `<div class="msg bot">${lang==='fr'?`Bonjour ${esc(first)} ! Votre site obtient ${S.res.score}/100. Trois questions rapides et je vous prépare le bon pack pour votre appel.`:`Hi ${esc(first)}! Your site scores ${S.res.score}/100. Three quick questions and I'll prepare the right pack for your call.`}</div>`;
+  S.chat.forEach(m => h += `<div class="msg bot">${esc(m.q)}</div><div class="msg me">${esc(m.a)}</div>`);
+  if (!done) { const q = AGQ[plan[S.chat.length]];
+    h += `<div class="msg bot">${L2(q.q)}</div><div class="chips">${q.c.map((c,i)=>`<button onclick="agentChip(${i})">${lang==='fr'?c[1]:c[0]}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px"><input id="agIn" placeholder="${lang==='fr'?'Ou écrivez votre réponse…':'Or type your answer…'}" onkeydown="if(event.key==='Enter')agentText()"><button onclick="agentText()">→</button></div>`; }
+  else {
+    h += `<div class="msg bot" id="agProp">${S.proposal ? esc(S.proposal) : '<span class="spin"></span>'}</div>`;
+    h += `<div class="chips"><button onclick="takePack()">✓ ${lang==='fr'?'Ajouter ce pack à ma demande':'Add this pack to my request'}</button>${S.slot?'':`<button onclick="openBook()">📅 ${lang==='fr'?'Réserver mon appel':'Book my call'}</button>`}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><input id="askq" placeholder="${t('askPh')}" onkeydown="if(event.key==='Enter')askAI()"><button onclick="askAI()">→</button></div><div id="askout"></div>`; }
+  box.innerHTML = h;
+}
+window.agentChip = i => { const id = agentPlan(S)[S.chat.length], c = AGQ[id].c[i]; agentAnswer(lang==='fr'?c[1]:c[0], AGQ[id].want[i]); };
+window.agentText = () => { const v = document.getElementById('agIn').value.trim(); if (v) agentAnswer(v); };
+function agentAnswer(txt, wantId){
+  const plan = agentPlan(S), id = plan[S.chat.length]; S.chat.push({id, q:L2(AGQ[id].q), a:txt});
+  if (wantId && !S.want.includes(wantId) && S.res.svc.some(([x])=>x===wantId)) { S.want.push(wantId); document.getElementById('svcs').innerHTML = svcCards(S.res); }
+  updateLead(S.id, l => { l.chat = S.chat; l.want = S.want; });
+  renderAgent(); if (S.chat.length >= plan.length) finishAgent();
+}
+async function finishAgent(){
+  const r = S.res, names = packOf(r).map(id=>L2(SVC[id]));
+  const fb = lang==='fr' ? `Merci ! Le pack que je vous propose : ${names.join(' + ')}. Un ingénieur AlgaePool le détaillera avec vous pendant l'appel gratuit.` : `Thanks! The pack I suggest for you: ${names.join(' + ')}. An AlgaePool engineer will walk you through it on your free call.`;
+  const x = await claude(`You are AlgaePool's advisor chatting with a prospective client. Using their site check and their answers, propose the pack of AlgaePool services that fits them in 3 short, warm sentences in ${lang==='fr'?'French':'English'}: what to start with, why (refer to their answers), and invite them to book the free study call. No prices. Data: ${leadContext(S)}`);
+  S.proposal = (x && !x.startsWith('⚠️')) ? x : fb;
+  const v = agentVerdict({...S, res:r});
+  updateLead(S.id, l => { l.proposal = S.proposal; l.verdict = v; });
+  renderAgent();
+  notifyTeam(`🤖 Agent qualified ${S.contact.name} (${S.place}): ${v.label}\n${v.pros.map(p=>'✓ '+p).join('\n')}${v.cons.length?'\n'+v.cons.map(c=>'⚠ '+c).join('\n'):''}`);
+}
+window.takePack = () => { packOf(S.res).forEach(id => S.want.includes(id) || S.want.push(id)); updateLead(S.id, l => l.want = S.want); document.getElementById('svcs').innerHTML = svcCards(S.res); };
+// Lead verdict for the sales team ("is this person a good lead?"), from answers + agent chat
+function agentVerdict(l){
+  const r = l.res || assess(l), a = l.a, chat = l.chat || [], pros = [], cons = [];
+  const ans = id => (chat.find(m=>m.id===id)||{}).a || '';
+  if (r.score >= 70) pros.push(`strong site (${r.score}/100)`); else if (r.score < 55) cons.push(`weak site (${r.score}/100)`);
+  if (a.budget === 'b3' || a.budget === 'b2') pros.push('budget defined'); if (a.budget === 'b0') cons.push('no budget yet');
+  if (a.when === 'now') pros.push('wants to start within 3 months'); if (a.when === 'explore') cons.push('just exploring');
+  if (a.maturity && a.maturity !== 'new') pros.push('already produces spirulina');
+  if (a.skills === 'bio') pros.push('has a skilled operator'); else if (ans('skills')) pros.push('training need confirmed: ' + ans('skills'));
+  if (ans('market') && !/need|besoin/i.test(ans('market'))) pros.push('has a sales channel: ' + ans('market')); else if (ans('market')) cons.push('needs buyers → marketplace');
+  if (a.water !== 'tap' && !/yes|oui/i.test(ans('water'))) cons.push('water not analysed');
+  if (a.access && a.access !== 'truck') cons.push('truck access to check');
+  if (a.space === 's0') cons.push('space under 30 m²');
+  if ((l.want||[]).length >= 2) pros.push(`asked for ${(l.want||[]).length} services`);
+  const k = pros.length - cons.length, grade = k >= 3 ? 'good' : k >= 1 ? 'maybe' : 'weak';
+  const label = {good:'🟢 Good lead: call today', maybe:'🟡 Promising: qualify on the call', weak:'🔴 Early stage: nurture'}[grade];
+  return {grade, label, pros, cons};
+}
+
+/* ================= PRINTABLE A4 REPORT ================= */
+window.printReport = () => { document.getElementById('report').innerHTML = reportHTML(S, S.res || assess(S)); setTimeout(() => window.print(), 300); };
+function reportHTML(st, r){
+  const today = new Date().toLocaleDateString(lang,{day:'numeric',month:'long',year:'numeric'});
+  const ref = 'AP-' + ((parseInt(String(st.id).replace(/\D/g,''))||0)+46656).toString(36).toUpperCase().slice(-6);
+  const vcol = {good:'#89b620', ok:'#e0a12a', hard:'#e0523a'}[r.verdict];
+  return `
+  <div class="rp-top"><div class="blob"></div>
+    <div class="rp-brand"><img src="logo.svg" width="26" height="26" alt=""> AlgaePool</div>
+    <div class="rp-meta">${t('ref')} ${ref}<br>${t('generated')} ${today}<br>${CONFIG.site}</div>
+    <h1>${t('rpT')}</h1><p>${t('rpS')} <b style="color:#fff">${esc(st.contact.name)}</b> · 📍 ${esc(st.place)} · ${t('coords')} ${st.lat.toFixed(4)}, ${st.lon.toFixed(4)}</p>
+  </div>
+  <div class="rp-body">
+    <div class="rp-score">${ring(r.score, r.verdict)}
+      <div><div class="rp-verdict" style="color:${vcol}">${t(r.verdict)}</div>
+        <div class="muted">${lang==='fr'?'Score climat':'Climate score'} ${r.climateScore}/100 · ${t('readyT')} ${r.nReady}/6 · ${lang==='fr'?'Source':'Source'}: ${st.climate.source}</div>
+        <div class="rp-kpis"><div><small>${t('prod')}</small><b>${r.grow} / 12</b></div><div><small>${t('est')}</small><b>~${r.kg} kg/${lang==='fr'?'an':'yr'}</b></div>
+          <div><small>${t('units')}</small><b>${t('unitsV',{n:r.units})}</b></div><div><small>${t('cult')}</small><b>${Math.round(Math.min(...r.M.map(m=>m.Tc)))}–${Math.round(r.peak)} °C</b></div></div></div></div>
+    <div class="rp-h">${t('cal')}</div>
+    <div class="cal">${calSVG(r, 760, 122)}</div>
+    <div class="rp-two">
+      <div><div class="rp-h">${lang==='fr'?'Ce que nous avons trouvé':'What we found'}</div><ul class="rp-list">${r.why.map(([i,x])=>`<li>${i} ${x}</li>`).join('')}</ul></div>
+      <div><div class="rp-h">${t('readyT')} · ${r.nReady}/6</div>
+        <div class="rp-ready">${readyKeys.map(([k,i])=>`<div class="${r.ready[k]?'ok':'gap'}"><b>${r.ready[k]?'✓':i}</b>${t('r_'+k)}</div>`).join('')}</div>
+        <p class="muted" style="font-size:8.5pt;margin:2mm 0 0">${t('readyS',{n:r.nReady})}</p>
+        <div class="rp-next" style="display:grid;grid-template-columns:1fr 22mm;gap:3mm;align-items:center"><div><b>${st.slot ? t('rpBooked')+' '+esc(st.slot) : t('rpNext')}</b><div class="muted" style="font-size:8.5pt">${t('rpNextS')}</div>
+          <div class="mono" style="font-size:8pt;color:var(--forest-d);margin-top:2mm">${CONFIG.email}${CONFIG.whatsapp?' · WhatsApp +'+CONFIG.whatsapp:''} · ${CONFIG.site}</div></div>
+          <div style="text-align:center">${qrSVG(CONFIG.whatsapp ? waLink(CONFIG.whatsapp, `Ref ${ref} · ${st.contact.name}`) : `https://${CONFIG.site}/en/contact`, '22mm')}<div class="mono" style="font-size:6pt">${lang==='fr'?'Scannez-moi':'Scan me'}</div></div></div>
+      </div>
+    </div>
+    <div class="rp-h">${t('svcT')}</div>
+    <div class="rp-svcs">${[...r.svc].sort((x,y)=>((st.want||[]).includes(y[0])-(st.want||[]).includes(x[0])) || (['core','gap','upsell','entry'].indexOf(x[1])-['core','gap','upsell','entry'].indexOf(y[1]))).slice(0,6).map(([id])=>{ const on=(st.want||[]).includes(id); return `<div class="rp-svc"><span>${SVC[id].ic}</span><div><b>${L2(SVC[id])}</b><p>${svcText(id,r)}</p></div><span class="st ${on?'on':''}">${on?t('selected'):t('suggested')}</span></div>`; }).join('')}</div>
+  </div>
+  <div class="rp-foot"><div><b>${lang==='fr'?'Méthode':'Method'}.</b> ${t('method',{p:RULES.Pmax, a:RULES.unitArea}).replace(/^[^:]+:\s*/,'')}<br>${t('disclaimer')}</div><div class="mono">${ref}</div></div>`;
+}
+
+/* ================= RENDER: SALES ================= */
+let currentView = 'client', openLead = null;
+window.view = v => { currentView = v; document.getElementById('tabClient').classList.toggle('on', v==='client'); document.getElementById('tabSales').classList.toggle('on', v==='sales'); render(); };
+function renderSales(){
+  const order = {Hot:0, Warm:1, Cold:2};
+  const L = loadLeads().map(l => ({...l, res: assess(l)})).sort((a,b) => order[a.res.temp]-order[b.res.temp] || b.res.score-a.res.score);
+  const ico = {Hot:'🔥', Warm:'🟡', Cold:'❄️'};
+  // service opportunity pipeline: count each non-core service across leads; ★ when the client ticked it
+  const opp = {}; L.forEach(l => l.res.svc.forEach(([id,kind]) => { if (id==='study'||id==='unit') return; const k = id==='training1'?'training':id; opp[k] ??= {n:0, want:0}; opp[k].n++; if ((l.want||[]).includes(id)) opp[k].want++; }));
+  const nOpp = Object.values(opp).reduce((s,o)=>s+o.n,0), maxN = Math.max(1, ...Object.values(opp).map(o=>o.n));
+  app.innerHTML = `<div class="card fade"><div class="eyebrow">${lang==='fr'?'Pipeline commercial':'Sales pipeline'}</div><h2>${t('leads')}</h2><p class="sub">${t('leadsS')}</p>
+   <div class="kpis"><div class="kpi"><small>${t('conv')}</small><div>${L.length}</div></div>
+    <div class="kpi"><small>${t('convB')}</small><div>${L.filter(l=>l.status==='booked').length}</div></div>
+    <div class="kpi"><small>${t('convH')}</small><div>${L.filter(l=>l.res.temp==='Hot').length}</div></div>
+    <div class="kpi" style="background:var(--lime-l)"><small>${t('convS')}</small><div>${nOpp}</div></div></div>
+   <h3>${t('oppT')}</h3><p class="muted" style="margin-top:-6px">${t('oppS')}</p>
+   ${Object.entries(opp).sort((a,b)=>b[1].n-a[1].n).map(([id,o])=>`<div class="opbar"><span>${SVC[id].ic} ${L2(SVC[id])}</span><i style="width:${o.n/maxN*260}px"></i><b>${o.n}</b>${o.want?`<span class="muted">★ ${o.want}</span>`:''}</div>`).join('')}
+   <h3>${lang==='fr'?'Canaux & QR':'Channels & QR posters'}</h3><p class="muted" style="margin-top:-6px">${lang==='fr'?'Chaque affiche QR porte son canal : vous voyez ce qui amène des prospects.':'Each QR poster carries its channel, so you see what brings leads.'}</p>
+   <div class="chips">${Object.entries(SOURCES).filter(([k])=>k!=='web'&&k!=='report').map(([k,[ic,en,fr]])=>`<button onclick="showQR('${k}')">${ic} ${lang==='fr'?fr:en} <b class="mono">${L.filter(l=>(l.src||'web')===k).length}</b></button>`).join('')}<span class="src" style="align-self:center">🌐 web ${L.filter(l=>(l.src||'web')==='web').length}</span></div>
+   <h3>${lang==='fr'?'Prospects':'Leads'}</h3>
+   <div style="overflow-x:auto"><table><tr><th></th><th>${t('colName')}</th><th>${t('colLoc')}</th><th>${t('colScore')}</th><th>${t('colReady')}</th><th>${t('colSvc')}</th><th>${t('colWhen')}</th><th>${t('colStatus')}</th></tr>
+   ${L.map(l=>`<tr class="lead" onclick="showLead('${l.id}')"><td><span class="pill ${l.res.temp.toLowerCase()}">${ico[l.res.temp]} ${t(l.res.temp)}</span></td><td><b>${esc(l.contact.name)}</b><br><span class="src">${(SOURCES[l.src||'web']||SOURCES.web)[0]} ${l.src||'web'}</span> ${l.verdict?l.verdict.label.slice(0,2):''}</td><td>${esc(l.place)}</td><td class="mono">${l.res.score}</td><td class="mono">${l.res.nReady}/6</td><td>${l.res.svc.filter(([id])=>id!=='study'&&id!=='unit').map(([id])=>`<span title="${L2(SVC[id])}">${SVC[id].ic}${(l.want||[]).includes(id)?'★':''}</span>`).join(' ')}</td><td>${optLabel('when',l.a.when)}</td><td>${l.status==='booked'?'✅ '+t('bookedS'):t('new')}</td></tr>`).join('')}
+   </table></div><div id="leadBox">${openLead?leadHTML(L.find(l=>l.id===openLead)):''}</div></div>`;
+}
+function leadHTML(l){
+  if (!l) return '';
+  const r = l.res, first = (l.contact.name||'').replace(/^Demo · /,'').split(' ')[0];
+  const gaps = r.svc.filter(([id])=>id!=='study'&&id!=='unit').map(([id])=>L2(SVC[id]).toLowerCase());
+  const follow = lang==='fr'
+    ? `Bonjour ${first}, ici AlgaePool. Merci pour votre diagnostic à ${l.place} (${r.score}/100, ~${r.grow} mois de croissance). Nous aimerions en parler 30 min${gaps.length?`, notamment : ${gaps.slice(0,2).join(' et ')}`:''}. Quand êtes-vous disponible ?`
+    : `Hello ${first}, AlgaePool here. Thanks for your site check in ${l.place} (${r.score}/100, ~${r.grow} growing months). We'd love a 30-min call${gaps.length?`, especially about ${gaps.slice(0,2).join(' and ')}`:''}. When suits you?`;
+  const hasNum = (l.contact.phone||'').replace(/\D/g,'').length >= 8;
+  return `<div class="drawer fade"><h2>${esc(l.contact.name)} · ${r.score}/100 <span class="pill ${r.temp.toLowerCase()}">${t(r.temp)}</span></h2>
+   <p class="muted">📍 ${esc(l.place)} · ☎ ${esc(l.contact.phone||'—')} ${l.contact.email?'· ✉ '+esc(l.contact.email):''} ${l.slot?'· 📅 '+esc(l.slot):''}</p>
+   <b>${t('answers')}</b><div>${Q.map(q=>`<span class="chip">${q[lang]} <b>${optLabel(q.id,l.a[q.id])}</b></span>`).join('')}</div>
+   <b style="display:block;margin-top:12px">${t('climate')}</b><div><span class="chip">🌡️ ${t('cult').toLowerCase()} ${Math.round(Math.min(...r.M.map(m=>m.Tc)))}–${Math.round(r.peak)}°C</span><span class="chip">☀️ ${r.sunAvg} MJ/m²/d</span><span class="chip">📅 ${r.grow} ${t('prod').toLowerCase()}</span><span class="chip">📦 ~${r.kg} kg/${lang==='fr'?'an':'yr'}/unit × ${r.units}</span></div>
+   <b style="display:block;margin-top:12px">${t('colSvc')}</b><div>${r.svc.map(([id])=>`<span class="chip ${(l.want||[]).includes(id)?'want':''}">${SVC[id].ic} ${L2(SVC[id])}${(l.want||[]).includes(id)?' ★':''}</span>`).join('')}</div>
+   ${verdictHTML(l)}
+   <div class="cal" style="margin-top:12px">${calSVG(r)}</div>
+   <div class="ctas"><button class="dark" onclick="brief('${l.id}')">${t('brief')}</button>
+    ${hasNum ? `<a href="${waLink(l.contact.phone, follow)}" target="_blank"><button>${t('waClient')}</button></a>` : `<button disabled title="no phone">${t('waClient')}</button>`}
+    <a href="${gcalLink(`AlgaePool call · ${l.contact.name}`, l.slotISO || nextWeekday(new Date().getDay()===5?1:(new Date().getDay()+1)%7||1, 10), teamSummary(l), l.place)}" target="_blank"><button>📅 ${l.slotISO ? (lang==='fr'?'Ajouter à Google Agenda':'Add to Google Calendar') : (lang==='fr'?'Planifier dans Google Agenda':'Schedule in Google Calendar')}</button></a>
+    <button onclick="sendTG('${l.id}')">📣 Telegram</button>
+    <a href="${waLink(localStorage.waTeam||'', teamSummary(l))}" target="_blank"><button>💬 ${lang==='fr'?'Partager à l\'équipe':'Share to team'}</button></a></div>
+   <div id="briefOut"></div></div>`;
+}
+function teamSummary(l){ const r = l.res || assess(l), v = l.verdict || agentVerdict({...l, res:r});
+  return `🌿 ${l.contact.name} · ${l.place} (${l.src||'web'})\nSite ${r.score}/100 · ${r.temp} · readiness ${r.nReady}/6 · ~${r.kg} kg/yr/unit × ${r.units}\n${v.label}\n${v.pros.map(p=>'✓ '+p).join('\n')}${v.cons.length?'\n'+v.cons.map(c=>'⚠ '+c).join('\n'):''}\nPack: ${packOf(r).map(id=>SVC[id].en).join(' + ')}${(l.want||[]).length?'\nClient asked for: '+l.want.map(id=>SVC[id].en).join(', '):''}\n☎ ${l.contact.phone||'—'}${l.slot?'\n📅 '+l.slot:''}`; }
+function verdictHTML(l){ const v = agentVerdict(l);
+  return `<div class="verdict ${v.grade}"><b>🤖 ${lang==='fr'?'Verdict de l\'agent':'Agent verdict'}: ${v.label}</b><br>${v.pros.map(p=>'✓ '+esc(p)).join(' · ')}${v.cons.length?'<br>'+v.cons.map(c=>'⚠ '+esc(c)).join(' · '):''}
+   ${(l.chat||[]).length ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">${lang==='fr'?'Conversation avec le conseiller':'Advisor conversation'} (${l.chat.length})</summary>${l.chat.map(m=>`<div class="muted" style="margin-top:6px">🤖 ${esc(m.q)}</div><div>👤 ${esc(m.a)}</div>`).join('')}</details>` : ''}</div>`; }
+window.sendTG = async id => { const l = loadLeads().find(x=>x.id===id); const ok = await notifyTeam(teamSummary(l));
+  alert(ok ? (lang==='fr'?'Envoyé sur Telegram ✅':'Sent to Telegram ✅') : (lang==='fr'?'Configurez le bot Telegram dans ⚙️':'Set up the Telegram bot in ⚙️ first')); };
+window.showLead = id => { openLead = id; renderSales(); document.getElementById('leadBox').scrollIntoView({behavior:'smooth'}); };
+window.brief = async id => {
+  const l = loadLeads().find(x=>x.id===id); l.res = assess(l); const out = document.getElementById('briefOut');
+  out.innerHTML = `<div class="ai"><span class="spin"></span> Claude…</div>`;
+  const x = await claude(`Write a sales brief in ${lang==='fr'?'French':'English'} for the AlgaePool sales team about this lead. Start with one line 'VERDICT: Good / Promising / Early-stage lead, because …' using the answers and the advisor chat. Then: 1) one-line summary, 2) fit & risks (3 bullets), 3) the service bundle to propose and why (start from the recommended services and the ones the client ticked; that is where extra revenue is), 4) the 3 questions to ask on the call (these replace the long questionnaire). Plain text, no markdown headers. Lead: ${leadContext(l)}`);
+  out.innerHTML = `<div class="ai">${x ? '✨ '+esc(x) : fallbackBrief(l)}</div>`;
+};
+function fallbackBrief(l){
+  const r = l.res, fr = lang==='fr', a = l.a;
+  const bundle = r.svc.map(([id])=>L2(SVC[id]) + ((l.want||[]).includes(id)?' ★':'')).join(' + ');
+  const qs = [a.water!=='tap' && (fr?'Pouvez-vous nous envoyer une analyse d\'eau (salinité, dureté) ?':'Can you send a water analysis (salinity, hardness)?'),
+    a.skills!=='bio' && (fr?'Qui suivrait la formation opérateur, et quand ?':'Who would take the operator training, and when?'),
+    a.budget==='b0' && (fr?'Avez-vous accès à un financement ou un programme ?':'Do you have access to funding or a programme?'),
+    a.power!=='grid' && (fr?'Quelle puissance est disponible 24 h/24 ?':'What power is available 24/7?'),
+    fr?'Où et à qui comptez-vous vendre ?':'Where and to whom will you sell?'].filter(Boolean).slice(0,3);
+  const v = agentVerdict(l);
+  return `${v.label}\n${fr?'Résumé':'Summary'}: ${l.contact.name}, ${l.place}: ${r.score}/100, ${t(r.temp)}, ${fr?'maturité':'readiness'} ${r.nReady}/6, ~${r.kg} kg/${fr?'an':'yr'} ${fr?'par unité':'per unit'} × ${r.units}.\n${fr?'Offre à proposer':'Bundle to propose'}: ${bundle}\n${fr?'Questions pour l\'appel':'Questions for the call'}:\n• ${qs.join('\n• ')}\n\n(${fr?'Ajoutez une clé API dans ✨ pour une fiche générée par Claude':'Add an API key in ✨ for a Claude-written brief'})`;
+}
+
+/* ================= MISC ================= */
+window.toggleLang = () => { lang = lang==='en'?'fr':'en'; localStorage.lang = lang; render(); };
+const SETTINGS = {aiKey:'aiKey', tgTok:'tgTok', tgChat:'tgChat', waTeam:'waTeam', gBook:'gBook'};
+window.openAI = () => { Object.entries(SETTINGS).forEach(([el,k]) => document.getElementById(el).value = localStorage[k]||''); document.getElementById('tgRes').textContent=''; document.getElementById('aiModal').classList.add('on'); };
+window.closeAI = () => document.getElementById('aiModal').classList.remove('on');
+const storeSettings = () => Object.entries(SETTINGS).forEach(([el,k]) => { const v = document.getElementById(el).value.trim(); if (v) localStorage[k] = v; else delete localStorage[k]; });
+window.saveAI = () => { storeSettings(); closeAI(); render(); };
+window.testTG = async () => { storeSettings(); const ok = await notifyTeam('✅ AlgaePool Site Check is connected. New leads will appear here.'); document.getElementById('tgRes').textContent = ok ? '✅ sent' : '❌ check token / chat ID'; };
+window.fresh = fresh; Object.defineProperty(window, 'S', {get:()=>S, set:v=>S=v});
+window.RULES = RULES; window.agentVerdict = agentVerdict; window.posterHTML = posterHTML; window.loadLeads = loadLeads; window.assess = assess; window.reportHTML = reportHTML;
+render();
+</script>
+<div id="proto-note" style="position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#0f3d33;color:#e9f5ee;font:12px/1.6 'IBM Plex Sans',sans-serif;text-align:center;padding:4px 8px;opacity:.92">Hackathon prototype (Hackathon LBS, Dec 2026), not an official AlgaePool site. · Prototype de hackathon, pas un site officiel d'AlgaePool.</div>
+</body>
+</html>
