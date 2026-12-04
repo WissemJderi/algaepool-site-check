@@ -145,6 +145,9 @@ tr.lead{cursor:pointer;transition:background .15s}tr.lead:hover{background:var(-
 .verdict{border-radius:18px;padding:14px 16px;margin:14px 0;line-height:1.5}.verdict.good{background:var(--lime-l)}.verdict.maybe{background:#fff4dc}.verdict.weak{background:#ffe9e7}
 .src{font:500 11px var(--sf);background:#fff;box-shadow:var(--hair);border-radius:99px;padding:2px 8px;white-space:nowrap;color:var(--mut)}
 .method{font-size:12px;color:var(--mut);line-height:1.55;margin-top:18px}
+.demo-note{display:flex;gap:14px;align-items:center;justify-content:space-between;background:#fff8e6;border-radius:16px;padding:12px 16px;font-size:14px;line-height:1.45;margin:-6px 0 4px}
+.demo-note button{flex:none;font-size:14px;padding:8px 14px;background:#fff;box-shadow:var(--hair)}
+@media (max-width:640px){.demo-note{flex-direction:column;align-items:flex-start}}
 details summary{list-style:none}details summary::-webkit-details-marker{display:none}
 #proto-note{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 24px);width:max-content;background:rgba(29,29,31,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:rgba(255,255,255,.9);font:500 12px/1.4 var(--sf);text-align:center;padding:7px 14px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
 .leaflet-container{font-family:var(--sf)}
@@ -245,6 +248,8 @@ const CONFIG = {
   site: 'algaepool.com',
   // Public address of this page once deployed (e.g. 'https://algaepool.com/check'). QR codes point here.
   publicUrl: 'https://wissemjderi.github.io/algaepool-site-check/',
+  // Optional Google Calendar appointment page. While empty, the app offers its own slots.
+  bookingUrl: '',
 };
 
 /* ================= SPIRULINA MODEL (scientists edit here) =================
@@ -257,8 +262,8 @@ const CONFIG = {
 const RULES = {
   Tmin: 15, Topt: 35, Tmax: 42,      // °C, A. platensis cardinal temperatures
   cultureGain: 5,                    // °C culture above mean air temp (cover + depth). Calibrate with unit sensor data.
-  heatedMin: 28,
-  hotDay: 39,                        // °C culture: days at/above this are heat stress (FAO 2008: only a few hours at 39 °C are harmless)                     // °C culture kept in winter with the season-extension option
+  heatedMin: 28,                     // °C culture kept in winter with the season-extension option
+  hotDay: 39,                        // °C culture: days at/above this are heat stress (FAO 2008: only a few hours at 39 °C are harmless)
   Pmax: 15,                          // g dry biomass / m² / day at optimum (outdoor literature range ~8–15)
   lightSat: 16, coverTransmission: .8, // MJ/m²/day where light stops limiting; share of sun reaching the culture
   productiveIdx: .35,                // monthly growth index above which a month counts as "growing"
@@ -310,7 +315,7 @@ en:{tabClient:"Client",tabSales:"Sales team",tagline:"Site check",start:"Start m
  rpBooked:"Your call is booked:",selected:"Requested",suggested:"Suggested",
  r_climate:"Climate",r_water:"Water",r_power:"Power",r_space:"Space",r_skills:"Skills",r_access:"Truck access",
 },
-fr:{tabClient:"Client",tabSales:"Équipe commerciale",tagline:"Diagnostic",start:"Lancer mon diagnostic gratuit",
+fr:{tabClient:"Client",tabSales:"Commercial",tagline:"Diagnostic",start:"Lancer mon diagnostic gratuit",
  eyebrow:"Gratuit · 3 minutes · sans connaissance technique",
  heroT:'Pouvez-vous produire de la <span class="hl">spiruline</span> sur votre terrain ?',heroS:"Placez votre site, répondez à 10 questions rapides et recevez un rapport instantané fondé sur 3 ans de données climatiques réelles et la biologie de la spiruline.",
  f1:"de météo réelle sur votre parcelle",f2:"modèle de croissance de la spiruline",f3:"appel d'étude avec un ingénieur AlgaePool",
@@ -522,7 +527,7 @@ function assess(st){
   why.push(['💧', t('why_water')[a.water] || t('why_water').unsure]);
   why.push(['♻️', t('why_evap',{x:RULES.unitEvap})]);
 
-  // readiness: 5 conditions, each gap maps to a sellable service
+  // readiness: 6 conditions, each gap maps to a sellable service
   const ready = {
     climate: climateScore >= 55,
     water: a.water === 'tap',
@@ -555,25 +560,49 @@ function assess(st){
 const svcText = (id, r) => L2(SVC[id].d).replace(/\{(\w+)\}/g, (_,k)=>({h:RULES.heatedMin, m:r.growH-r.grow, kg:r.kgH-r.kg})[k]);
 
 /* ================= LEADS STORE ================= */
-const loadLeads = () => { const L = JSON.parse(localStorage.leads4 || 'null'); return L ?? seedLeads(); };
-const saveLeads = L => localStorage.leads4 = JSON.stringify(L);
+const LEADS_KEY = 'leads5';  // bump when the demo data changes, so browsers reseed
+const loadLeads = () => { const L = JSON.parse(localStorage[LEADS_KEY] || 'null'); return L ?? seedLeads(); };
+const saveLeads = L => localStorage[LEADS_KEY] = JSON.stringify(L);
+// Fictional demo leads. Climate profiles are real Open-Meteo ERA5 monthly averages for each town.
+const DEMO_CLIMATE = {
+  kebili: {max:[17.5,20.4,24.6,28.9,33.6,38.6,41.4,40.4,35.6,29.7,23,18.3],min:[4.6,6.2,9.6,13.4,18,22.6,25.4,25.6,22.2,17,10.5,5.9],mean:[10.9,13.2,17.1,21.1,25.8,30.6,33.4,32.9,28.7,23.2,16.6,11.9],sun:[11.6,15,19.2,23.3,26,27.8,28,25.4,20.7,16,12.4,10.6],rain:95,source:'Open-Meteo ERA5 (demo)'},
+  sfax:   {max:[17.2,18.4,20.8,23.6,27.2,31.2,33.6,34.3,31.4,27.4,22.3,18.4],min:[7.4,8.1,10.2,13,16.8,21,23.6,24.4,22.2,18.4,13,9],mean:[12.1,13.1,15.4,18.2,21.9,26.1,28.6,29.3,26.6,22.7,17.4,13.5],sun:[10.8,13.9,17.8,22,25,27.2,27.4,24.4,19.8,15.2,11.6,9.8],rain:210,source:'Open-Meteo ERA5 (demo)'},
+  bizerte:{max:[15.6,16.2,18.3,21,24.8,29.1,32.2,32.8,29.2,25.2,20.4,16.8],min:[7.6,7.5,9,11.1,14.6,18.8,21.7,22.4,20.2,16.8,12.4,9.1],mean:[11.4,11.7,13.5,15.9,19.6,23.9,27,27.6,24.6,20.9,16.3,12.8],sun:[8.2,11.2,15.3,19.6,23.4,26.2,26.6,23.2,17.8,12.8,9,7.4],rain:640,source:'Open-Meteo ERA5 (demo)'},
+};
 function seedLeads(){
+  const q = id => L2(AGQ[id].q);
   const demo = [
-   ['Demo · Coopérative Oasis', 'Kébili, Tunisia', 33.70, 8.97, '+21655000001', {who:'coop',maturity:'active',goal:'sell',water:'brackish',power:'solar',access:'truck',space:'s3',skills:'motivated',budget:'b3',when:'now'}, ['study','training','monitor','market'],
-    {max:[17.5,20.4,24.6,28.9,33.6,38.6,41.4,40.4,35.6,29.7,23,18.3],min:[4.6,6.2,9.6,13.4,18,22.6,25.4,25.6,22.2,17,10.5,5.9],mean:[10.9,13.2,17.1,21.1,25.8,30.6,33.4,32.9,28.7,23.2,16.6,11.9],sun:[11.6,15,19.2,23.3,26,27.8,28,25.4,20.7,16,12.4,10.6],rain:95,source:'Open-Meteo ERA5 (demo)'}],
-   ['Demo · Ferme Bleue', 'Sfax, Tunisia', 34.74, 10.76, '+21655000002', {who:'farmer',maturity:'new',goal:'diversify',water:'well',power:'grid',access:'truck',space:'s1',skills:'bio',budget:'b2',when:'year'}, ['study'],
-    {max:[17.2,18.4,20.8,23.6,27.2,31.2,33.6,34.3,31.4,27.4,22.3,18.4],min:[7.4,8.1,10.2,13,16.8,21,23.6,24.4,22.2,18.4,13,9],mean:[12.1,13.1,15.4,18.2,21.9,26.1,28.6,29.3,26.6,22.7,17.4,13.5],sun:[10.8,13.9,17.8,22,25,27.2,27.4,24.4,19.8,15.2,11.6,9.8],rain:210,source:'Open-Meteo ERA5 (demo)'}],
-   ['Demo · Green Start SARL', 'Bizerte, Tunisia', 37.27, 9.87, '', {who:'company',maturity:'new',goal:'research',water:'unsure',power:'grid',access:'unsure',space:'s0',skills:'hire',budget:'b0',when:'explore'}, [],
-    {max:[15.6,16.2,18.3,21,24.8,29.1,32.2,32.8,29.2,25.2,20.4,16.8],min:[7.6,7.5,9,11.1,14.6,18.8,21.7,22.4,20.2,16.8,12.4,9.1],mean:[11.4,11.7,13.5,15.9,19.6,23.9,27,27.6,24.6,20.9,16.3,12.8],sun:[8.2,11.2,15.3,19.6,23.4,26.2,26.6,23.2,17.8,12.8,9,7.4],rain:640,source:'Open-Meteo ERA5 (demo)'}],
+   {name:'Mounir Hammami · Coop. Oasis Bleue', place:'Kébili, Tunisia', lat:33.70, lon:8.97, climate:'kebili', src:'fair', ago:5,
+    a:{who:'coop',maturity:'active',goal:'sell',water:'brackish',power:'solar',access:'truck',space:'s3',skills:'motivated',budget:'b3',when:'now'},
+    want:['study','training','monitor','market'], booked:true,
+    chat:[['skills', lang==='fr'?'Deux jeunes de la coopérative, motivés, sans formation en laboratoire.':'Two young members of the cooperative, motivated, no lab background.'],
+          ['farm', lang==='fr'?'50–500 kg/an':'50–500 kg/yr'],
+          ['market', lang==='fr'?'Pharmacies de Kébili et Douz, peut-être l\'export plus tard.':'Pharmacies in Kébili and Douz, maybe export later.']]},
+   {name:'Sami Ben Ammar', place:'Kébili, Tunisia', lat:33.66, lon:9.02, climate:'kebili', src:'container', ago:26,
+    a:{who:'farmer',maturity:'new',goal:'sell',water:'well',power:'grid',access:'truck',space:'s2',skills:'bio',budget:'b2',when:'now'},
+    want:['study','unit'],
+    chat:[['market', lang==='fr'?'Commerces / pharmacies':'Local shops / pharmacies'], ['water', lang==='fr'?'Non':'No'], ['why', lang==='fr'?'Revenu complémentaire':'Extra income']]},
+   {name:'Hedi Trabelsi · Ferme Ennakhla', place:'Sfax, Tunisia', lat:34.74, lon:10.76, climate:'sfax', src:'web', ago:50,
+    a:{who:'farmer',maturity:'new',goal:'diversify',water:'well',power:'grid',access:'truck',space:'s1',skills:'bio',budget:'b1',when:'year'},
+    want:['study'], chat:[]},
+   {name:'Leila Mansouri · Association Nour', place:'Sfax, Tunisia', lat:34.70, lon:10.70, climate:'sfax', src:'social', ago:70,
+    a:{who:'ngo',maturity:'new',goal:'nutrition',water:'tap',power:'grid',access:'small',space:'s2',skills:'motivated',budget:'b3',when:'explore'},
+    want:['pilot','training'],
+    chat:[['skills', lang==='fr'?'Une équipe de 3+':'A team of 3+'], ['access', '1–5 km'], ['why', 'Nutrition']]},
+   {name:'Amine Gharbi · Green Start SARL', place:'Bizerte, Tunisia', lat:37.27, lon:9.87, climate:'bizerte', src:'flyer', ago:120,
+    a:{who:'company',maturity:'new',goal:'research',water:'unsure',power:'grid',access:'unsure',space:'s0',skills:'hire',budget:'b0',when:'explore'},
+    want:[], chat:[], noPhone:true},
   ];
-  const L = demo.map(([name, place, lat, lon, phone, a, want, climate], i) => ({lat, lon, place, a, want, climate, contact:{name, phone},
-    id:'d'+i, at: Date.now()-i*3600e3*7, src: ['fair','web','flyer'][i], status: i===0?'booked':'new',
-    slot: i===0 ? 'Thu 10:00' : undefined, slotISO: i===0 ? nextWeekday(4, 10) : undefined,
-    chat: i===0 ? [{q:'Who will take the operator training, and how many people?', a:'Two young members of the cooperative, both motivated, no lab background.'},
-                   {q:'Where will you sell your spirulina?', a:'Local pharmacies in Kébili and Douz, maybe export later.'},
-                   {q:'Do you have a recent analysis of your well water?', a:'No, but the water is a bit salty.'}] : []}));
+  const L = demo.map((d, i) => ({id:'d'+i, demo:true, lat:d.lat, lon:d.lon, place:d.place, a:d.a, want:d.want, climate:DEMO_CLIMATE[d.climate],
+    contact:{name:d.name, phone: d.noPhone ? '' : '+216 XX XXX XXX'}, at: Date.now() - d.ago*3600e3, src:d.src,
+    status: d.booked ? 'booked' : 'new', slotISO: d.booked ? nextWeekday(4, 10) : undefined, slot: d.booked ? 'demo' : undefined,
+    chat: d.chat.map(([id, a]) => ({id, q:q(id), a}))}));
   saveLeads(L); return L;
 }
+window.resetDemo = () => {
+  if (!confirm(lang==='fr' ? 'Effacer tous les prospects de ce navigateur et recharger les exemples ?' : 'Delete all leads in this browser and reload the sample leads?')) return;
+  delete localStorage[LEADS_KEY]; openLead = null; renderSales();
+};
 const nextWeekday = (dow, h) => { const d = new Date(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7 || 7)); d.setHours(h,0,0,0); return d.toISOString(); };
 const updateLead = (id, f) => { const L = loadLeads(); const l = L.find(x=>x.id===id); if (l){ f(l); saveLeads(L); } };
 
@@ -810,14 +839,18 @@ const gcalFmt = d => new Date(d).toISOString().replace(/[-:]/g,'').replace(/\.\d
 const gcalLink = (title, iso, details, loc) => { const st = new Date(iso), en = new Date(st.getTime()+30*60e3);
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${gcalFmt(st)}/${gcalFmt(en)}&details=${encodeURIComponent(details)}&location=${encodeURIComponent(loc||'')}`; };
 window.downloadICS = (title, iso, details) => { const st = new Date(iso), en = new Date(st.getTime()+30*60e3);
-  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AlgaePool//Site Check//EN','BEGIN:VEVENT',`UID:${Date.now()}@algaepool`,`DTSTAMP:${gcalFmt(new Date())}`,`DTSTART:${gcalFmt(st)}`,`DTEND:${gcalFmt(en)}`,`SUMMARY:${title}`,`DESCRIPTION:${details.replace(/\n/g,'\\n')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const ix = v => String(v).replace(/([\\,;])/g,'\\$1').replace(/\n/g,'\\n');
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AlgaePool//Site Check//EN','BEGIN:VEVENT',`UID:${Date.now()}@algaepool`,`DTSTAMP:${gcalFmt(new Date())}`,`DTSTART:${gcalFmt(st)}`,`DTEND:${gcalFmt(en)}`,`SUMMARY:${ix(title)}`,`DESCRIPTION:${ix(details)}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); a.download = 'algaepool-call.ics'; a.click(); };
 function bookedHTML(){
   const title = lang==='fr' ? 'Appel d\'étude AlgaePool' : 'AlgaePool study call', det = `${S.place} · ${t('yourSite')} ${S.res?.score ?? ''}/100\n${CONFIG.email}`;
   return `<div class="ai" style="width:100%;margin:0 0 4px">${t('booked')} <b>${esc(S.slot)}</b>${S.slotISO ? `<div class="ctas" style="margin-top:10px">
     <a href="${gcalLink(title, S.slotISO, det)}" target="_blank"><button>📅 ${lang==='fr'?'Ajouter à Google Agenda':'Add to Google Calendar'}</button></a>
-    <button onclick="downloadICS('${title.replace(/'/g,"\\'")}','${S.slotISO}','${det.replace(/\n/g,' · ').replace(/'/g,"\\'")}')">⬇️ .ics</button></div>` : ''}</div>`;
+    <button onclick="icsBooked()">⬇️ .ics</button></div>` : ''}</div>`;
 }
+window.icsBooked = () => downloadICS(lang==='fr' ? 'Appel d\'étude AlgaePool' : 'AlgaePool study call', S.slotISO, `${S.place} · ${t('yourSite')} ${S.res?.score ?? ''}/100\n${CONFIG.email}`);
+// booked slot shown in the current language when its date is known
+const slotLabel = l => l.slotISO ? new Date(l.slotISO).toLocaleString(lang, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : (l.slot || '');
 
 /* ---- Team alerts: Telegram bot (works from the browser) ---- */
 async function notifyTeam(text){
@@ -880,18 +913,20 @@ window.takePack = () => { packOf(S.res).forEach(id => S.want.includes(id) || S.w
 function agentVerdict(l){
   const r = l.res || assess(l), a = l.a, chat = l.chat || [], pros = [], cons = [];
   const ans = id => (chat.find(m=>m.id===id)||{}).a || '';
-  if (r.score >= 70) pros.push(`strong site (${r.score}/100)`); else if (r.score < 55) cons.push(`weak site (${r.score}/100)`);
-  if (a.budget === 'b3' || a.budget === 'b2') pros.push('budget defined'); if (a.budget === 'b0') cons.push('no budget yet');
-  if (a.when === 'now') pros.push('wants to start within 3 months'); if (a.when === 'explore') cons.push('just exploring');
-  if (a.maturity && a.maturity !== 'new') pros.push('already produces spirulina');
-  if (a.skills === 'bio') pros.push('has a skilled operator'); else if (ans('skills')) pros.push('training need confirmed: ' + ans('skills'));
-  if (ans('market') && !/need|besoin/i.test(ans('market'))) pros.push('has a sales channel: ' + ans('market')); else if (ans('market')) cons.push('needs buyers → marketplace');
-  if (a.water !== 'tap' && !/yes|oui/i.test(ans('water'))) cons.push('water not analysed');
-  if (a.access && a.access !== 'truck') cons.push('truck access to check');
-  if (a.space === 's0') cons.push('space under 30 m²');
-  if ((l.want||[]).length >= 2) pros.push(`asked for ${(l.want||[]).length} services`);
+  const fr = lang === 'fr', nW = (l.want||[]).length;
+  if (r.score >= 70) pros.push(fr?`site solide (${r.score}/100)`:`strong site (${r.score}/100)`); else if (r.score < 55) cons.push(fr?`site faible (${r.score}/100)`:`weak site (${r.score}/100)`);
+  if (a.budget === 'b3' || a.budget === 'b2') pros.push(fr?'budget défini':'budget defined'); if (a.budget === 'b0') cons.push(fr?'pas encore de budget':'no budget yet');
+  if (a.when === 'now') pros.push(fr?'veut démarrer sous 3 mois':'wants to start within 3 months'); if (a.when === 'explore') cons.push(fr?'se renseigne seulement':'just exploring');
+  if (a.maturity && a.maturity !== 'new') pros.push(fr?'produit déjà de la spiruline':'already produces spirulina');
+  if (a.skills === 'bio') pros.push(fr?'a un opérateur qualifié':'has a skilled operator'); else if (ans('skills')) pros.push((fr?'besoin de formation confirmé : ':'training need confirmed: ') + ans('skills'));
+  if (ans('market') && !/need|besoin/i.test(ans('market'))) pros.push((fr?'a un canal de vente : ':'has a sales channel: ') + ans('market')); else if (ans('market')) cons.push(fr?'cherche des acheteurs → marketplace':'needs buyers → marketplace');
+  if (a.water !== 'tap' && !/yes|oui/i.test(ans('water'))) cons.push(fr?'eau non analysée':'water not analysed');
+  if (a.access && a.access !== 'truck') cons.push(fr?'accès camion à vérifier':'truck access to check');
+  if (a.space === 's0') cons.push(fr?'surface < 30 m²':'space under 30 m²');
+  if (nW >= 2) pros.push(fr?`a demandé ${nW} services`:`asked for ${nW} services`);
   const k = pros.length - cons.length, grade = k >= 3 ? 'good' : k >= 1 ? 'maybe' : 'weak';
-  const label = {good:'🟢 Good lead: call today', maybe:'🟡 Promising: qualify on the call', weak:'🔴 Early stage: nurture'}[grade];
+  const label = (fr ? {good:'🟢 Bon prospect : appeler aujourd\'hui', maybe:'🟡 Prometteur : qualifier pendant l\'appel', weak:'🔴 Stade précoce : à entretenir'}
+                    : {good:'🟢 Good lead: call today', maybe:'🟡 Promising: qualify on the call', weak:'🔴 Early stage: nurture'})[grade];
   return {grade, label, pros, cons};
 }
 
@@ -942,6 +977,10 @@ function renderSales(){
   const opp = {}; L.forEach(l => l.res.svc.forEach(([id,kind]) => { if (id==='study'||id==='unit') return; const k = id==='training1'?'training':id; opp[k] ??= {n:0, want:0}; opp[k].n++; if ((l.want||[]).includes(id)) opp[k].want++; }));
   const nOpp = Object.values(opp).reduce((s,o)=>s+o.n,0), maxN = Math.max(1, ...Object.values(opp).map(o=>o.n));
   app.innerHTML = `<div class="card fade"><div class="eyebrow">${lang==='fr'?'Pipeline commercial':'Sales pipeline'}</div><h2>${t('leads')}</h2><p class="sub">${t('leadsS')}</p>
+   <div class="demo-note"><span>🧪 ${lang==='fr'
+     ? '<b>Mode démo.</b> Les prospects marqués « démo » sont fictifs, et chaque prospect est enregistré dans ce navigateur uniquement. En production, ils arrivent dans une base partagée par toute l\'équipe.'
+     : '<b>Demo mode.</b> Leads tagged “demo” are fictional, and every lead is stored in this browser only. In production they land in a database shared by the whole team.'}</span>
+     <button onclick="resetDemo()">↺ ${lang==='fr'?'Réinitialiser la démo':'Reset demo'}</button></div>
    <div class="kpis"><div class="kpi"><small>${t('conv')}</small><div>${L.length}</div></div>
     <div class="kpi"><small>${t('convB')}</small><div>${L.filter(l=>l.status==='booked').length}</div></div>
     <div class="kpi"><small>${t('convH')}</small><div>${L.filter(l=>l.res.temp==='Hot').length}</div></div>
@@ -952,33 +991,33 @@ function renderSales(){
    <div class="chips">${Object.entries(SOURCES).filter(([k])=>k!=='web'&&k!=='report').map(([k,[ic,en,fr]])=>`<button onclick="showQR('${k}')">${ic} ${lang==='fr'?fr:en} <b class="mono">${L.filter(l=>(l.src||'web')===k).length}</b></button>`).join('')}<span class="src" style="align-self:center">🌐 web ${L.filter(l=>(l.src||'web')==='web').length}</span></div>
    <h3>${lang==='fr'?'Prospects':'Leads'}</h3>
    <div style="overflow-x:auto"><table><tr><th></th><th>${t('colName')}</th><th>${t('colLoc')}</th><th>${t('colScore')}</th><th>${t('colReady')}</th><th>${t('colSvc')}</th><th>${t('colWhen')}</th><th>${t('colStatus')}</th></tr>
-   ${L.map(l=>`<tr class="lead" onclick="showLead('${l.id}')"><td><span class="pill ${l.res.temp.toLowerCase()}">${ico[l.res.temp]} ${t(l.res.temp)}</span></td><td><b>${esc(l.contact.name)}</b><br><span class="src">${(SOURCES[l.src||'web']||SOURCES.web)[0]} ${l.src||'web'}</span> ${l.verdict?l.verdict.label.slice(0,2):''}</td><td>${esc(l.place)}</td><td class="mono">${l.res.score}</td><td class="mono">${l.res.nReady}/6</td><td>${l.res.svc.filter(([id])=>id!=='study'&&id!=='unit').map(([id])=>`<span title="${L2(SVC[id])}">${SVC[id].ic}${(l.want||[]).includes(id)?'★':''}</span>`).join(' ')}</td><td>${optLabel('when',l.a.when)}</td><td>${l.status==='booked'?'✅ '+t('bookedS'):t('new')}</td></tr>`).join('')}
+   ${L.map(l=>`<tr class="lead" onclick="showLead('${l.id}')"><td><span class="pill ${l.res.temp.toLowerCase()}">${ico[l.res.temp]} ${t(l.res.temp)}</span></td><td><b>${esc(l.contact.name)}</b><br>${l.demo?'<span class="src">demo</span> ':''}<span class="src">${(SOURCES[l.src||'web']||SOURCES.web)[0]} ${l.src||'web'}</span> ${agentVerdict(l).label.slice(0,2)}</td><td>${esc(l.place)}</td><td class="mono">${l.res.score}</td><td class="mono">${l.res.nReady}/6</td><td>${l.res.svc.filter(([id])=>id!=='study'&&id!=='unit').map(([id])=>`<span title="${L2(SVC[id])}">${SVC[id].ic}${(l.want||[]).includes(id)?'★':''}</span>`).join(' ')}</td><td>${optLabel('when',l.a.when)}</td><td>${l.status==='booked'?'✅ '+t('bookedS'):t('new')}</td></tr>`).join('')}
    </table></div><div id="leadBox">${openLead?leadHTML(L.find(l=>l.id===openLead)):''}</div></div>`;
 }
 function leadHTML(l){
   if (!l) return '';
-  const r = l.res, first = (l.contact.name||'').replace(/^Demo · /,'').split(' ')[0];
+  const r = l.res, first = (l.contact.name||'').split(' ')[0];
   const gaps = r.svc.filter(([id])=>id!=='study'&&id!=='unit').map(([id])=>L2(SVC[id]).toLowerCase());
   const follow = lang==='fr'
     ? `Bonjour ${first}, ici AlgaePool. Merci pour votre diagnostic à ${l.place} (${r.score}/100, ~${r.grow} mois de croissance). Nous aimerions en parler 30 min${gaps.length?`, notamment : ${gaps.slice(0,2).join(' et ')}`:''}. Quand êtes-vous disponible ?`
     : `Hello ${first}, AlgaePool here. Thanks for your site check in ${l.place} (${r.score}/100, ~${r.grow} growing months). We'd love a 30-min call${gaps.length?`, especially about ${gaps.slice(0,2).join(' and ')}`:''}. When suits you?`;
   const hasNum = (l.contact.phone||'').replace(/\D/g,'').length >= 8;
   return `<div class="drawer fade"><h2>${esc(l.contact.name)} · ${r.score}/100 <span class="pill ${r.temp.toLowerCase()}">${t(r.temp)}</span></h2>
-   <p class="muted">📍 ${esc(l.place)} · ☎ ${esc(l.contact.phone||'—')} ${l.contact.email?'· ✉ '+esc(l.contact.email):''} ${l.slot?'· 📅 '+esc(l.slot):''}</p>
+   <p class="muted">📍 ${esc(l.place)} · ☎ ${esc(l.contact.phone||'—')} ${l.contact.email?'· ✉ '+esc(l.contact.email):''} ${l.slot?'· 📅 '+esc(slotLabel(l)):''}</p>
    <b>${t('answers')}</b><div>${Q.map(q=>`<span class="chip">${q[lang]} <b>${optLabel(q.id,l.a[q.id])}</b></span>`).join('')}</div>
-   <b style="display:block;margin-top:12px">${t('climate')}</b><div><span class="chip">🌡️ ${t('cult').toLowerCase()} ${Math.round(Math.min(...r.M.map(m=>m.Tc)))}–${Math.round(r.peak)}°C</span><span class="chip">☀️ ${r.sunAvg} MJ/m²/d</span><span class="chip">📅 ${r.grow} ${t('prod').toLowerCase()}</span><span class="chip">📦 ~${r.kg} kg/${lang==='fr'?'an':'yr'}/unit × ${r.units}</span></div>
+   <b style="display:block;margin-top:12px">${t('climate')}</b><div><span class="chip">🌡️ ${t('cult').toLowerCase()} ${Math.round(Math.min(...r.M.map(m=>m.Tc)))}–${Math.round(r.peak)}°C</span><span class="chip">☀️ ${r.sunAvg} MJ/m²/d</span><span class="chip">📅 ${r.grow} ${t('prod').toLowerCase()}</span><span class="chip">📦 ~${r.kg} kg/${lang==='fr'?'an/unité':'yr/unit'} × ${r.units}</span></div>
    <b style="display:block;margin-top:12px">${t('colSvc')}</b><div>${r.svc.map(([id])=>`<span class="chip ${(l.want||[]).includes(id)?'want':''}">${SVC[id].ic} ${L2(SVC[id])}${(l.want||[]).includes(id)?' ★':''}</span>`).join('')}</div>
    ${verdictHTML(l)}
    <div class="cal" style="margin-top:12px">${calSVG(r)}</div>
    <div class="ctas"><button class="dark" onclick="brief('${l.id}')">${t('brief')}</button>
-    ${hasNum ? `<a href="${waLink(l.contact.phone, follow)}" target="_blank"><button>${t('waClient')}</button></a>` : `<button disabled title="no phone">${t('waClient')}</button>`}
+    ${hasNum ? `<a href="${waLink(l.contact.phone, follow)}" target="_blank"><button>${t('waClient')}</button></a>` : `<button disabled title="${l.demo?(lang==='fr'?'Prospect fictif':'Fictional lead'):(lang==='fr'?'Pas de numéro':'No phone number')}">${t('waClient')}</button>`}
     <a href="${gcalLink(`AlgaePool call · ${l.contact.name}`, l.slotISO || nextWeekday(new Date().getDay()===5?1:(new Date().getDay()+1)%7||1, 10), teamSummary(l), l.place)}" target="_blank"><button>📅 ${l.slotISO ? (lang==='fr'?'Ajouter à Google Agenda':'Add to Google Calendar') : (lang==='fr'?'Planifier dans Google Agenda':'Schedule in Google Calendar')}</button></a>
     <button onclick="sendTG('${l.id}')">📣 Telegram</button>
     <a href="${waLink(localStorage.waTeam||'', teamSummary(l))}" target="_blank"><button>💬 ${lang==='fr'?'Partager à l\'équipe':'Share to team'}</button></a></div>
    <div id="briefOut"></div></div>`;
 }
-function teamSummary(l){ const r = l.res || assess(l), v = l.verdict || agentVerdict({...l, res:r});
-  return `🌿 ${l.contact.name} · ${l.place} (${l.src||'web'})\nSite ${r.score}/100 · ${r.temp} · readiness ${r.nReady}/6 · ~${r.kg} kg/yr/unit × ${r.units}\n${v.label}\n${v.pros.map(p=>'✓ '+p).join('\n')}${v.cons.length?'\n'+v.cons.map(c=>'⚠ '+c).join('\n'):''}\nPack: ${packOf(r).map(id=>SVC[id].en).join(' + ')}${(l.want||[]).length?'\nClient asked for: '+l.want.map(id=>SVC[id].en).join(', '):''}\n☎ ${l.contact.phone||'—'}${l.slot?'\n📅 '+l.slot:''}`; }
+function teamSummary(l){ const r = l.res || assess(l), v = agentVerdict({...l, res:r});
+  return `🌿 ${l.contact.name} · ${l.place} (${l.src||'web'})\nSite ${r.score}/100 · ${r.temp} · readiness ${r.nReady}/6 · ~${r.kg} kg/yr/unit × ${r.units}\n${v.label}\n${v.pros.map(p=>'✓ '+p).join('\n')}${v.cons.length?'\n'+v.cons.map(c=>'⚠ '+c).join('\n'):''}\nPack: ${packOf(r).map(id=>SVC[id].en).join(' + ')}${(l.want||[]).length?'\nClient asked for: '+l.want.map(id=>SVC[id].en).join(', '):''}\n☎ ${l.contact.phone||'—'}${l.slot?'\n📅 '+slotLabel(l):''}`; }
 function verdictHTML(l){ const v = agentVerdict(l);
   return `<div class="verdict ${v.grade}"><b>🤖 ${lang==='fr'?'Verdict de l\'agent':'Agent verdict'}: ${v.label}</b><br>${v.pros.map(p=>'✓ '+esc(p)).join(' · ')}${v.cons.length?'<br>'+v.cons.map(c=>'⚠ '+esc(c)).join(' · '):''}
    ${(l.chat||[]).length ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">${lang==='fr'?'Conversation avec le conseiller':'Advisor conversation'} (${l.chat.length})</summary>${l.chat.map(m=>`<div class="muted" style="margin-top:6px">🤖 ${esc(m.q)}</div><div>👤 ${esc(m.a)}</div>`).join('')}</details>` : ''}</div>`; }
@@ -1000,7 +1039,7 @@ function fallbackBrief(l){
     a.power!=='grid' && (fr?'Quelle puissance est disponible 24 h/24 ?':'What power is available 24/7?'),
     fr?'Où et à qui comptez-vous vendre ?':'Where and to whom will you sell?'].filter(Boolean).slice(0,3);
   const v = agentVerdict(l);
-  return `${v.label}\n${fr?'Résumé':'Summary'}: ${l.contact.name}, ${l.place}: ${r.score}/100, ${t(r.temp)}, ${fr?'maturité':'readiness'} ${r.nReady}/6, ~${r.kg} kg/${fr?'an':'yr'} ${fr?'par unité':'per unit'} × ${r.units}.\n${fr?'Offre à proposer':'Bundle to propose'}: ${bundle}\n${fr?'Questions pour l\'appel':'Questions for the call'}:\n• ${qs.join('\n• ')}\n\n(${fr?'Ajoutez une clé API dans ✨ pour une fiche générée par Claude':'Add an API key in ✨ for a Claude-written brief'})`;
+  return `${v.label}\n${fr?'Résumé':'Summary'}: ${l.contact.name}, ${l.place}: ${r.score}/100, ${t(r.temp)}, ${fr?'maturité':'readiness'} ${r.nReady}/6, ~${r.kg} kg/${fr?'an':'yr'} ${fr?'par unité':'per unit'} × ${r.units}.\n${fr?'Offre à proposer':'Bundle to propose'}: ${bundle}\n${fr?'Questions pour l\'appel':'Questions for the call'}:\n• ${qs.join('\n• ')}\n\n(${fr?'Ajoutez une clé API Claude dans ⚙️ pour une fiche rédigée par Claude':'Add a Claude API key in ⚙️ for a Claude-written brief'})`;
 }
 
 /* ================= MISC ================= */
